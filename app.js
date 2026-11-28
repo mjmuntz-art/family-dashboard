@@ -209,6 +209,7 @@
     $('date').textContent = MONL[n.getMonth()] + ' ' + n.getDate();
     $('cdate').style.display = S.theme && S.theme.isHoliday ? 'flex' : 'none';
     if (n.getSeconds() === 0 || !$('corner').innerHTML) corner();
+    if (n.getSeconds() % 30 === 0) staleBadge();
     if (n.getSeconds() % 15 === 0 && !STATIC) {
       checkTakeover();
       if (isNight() && S.screen !== 'night' && S.screen !== 'alert' && !S.detail) setScreen('night');
@@ -565,7 +566,7 @@
     if (!C.appsScriptUrl) { S.backErr = 'setup'; render(); return Promise.resolve(); }
     return getJSON(C.appsScriptUrl + '?action=all&key=' + encodeURIComponent(C.appsScriptKey || ''), 45000).then(function (j) {
       if (j.error) throw new Error(j.error === 'bad key' ? 'the key in config.js doesn’t match KEY in Code.gs' : j.error);
-      S.back = keepGood(j, S.back); S.backErr = null; save('back', S.back); refresh(['home', 'family', 'photos', 'news', 'plays']);
+      S.back = keepGood(j, S.back); S.backErr = null; save('back', S.back); staleBadge(); refresh(['home', 'family', 'photos', 'news', 'plays']);
       if (j.photos && j.photos.more && (!S.photosAt || Date.now() - S.photosAt > 3600000)) loadAllPhotos();
       if (!S.liveStarted) { S.liveStarted = 1; setTimeout(function () { loadLiveProps(); loadLiveNBAespn(); loadLiveNFL(); }, 1500); } // stat lines right away, not a minute later
     }).catch(function (e) {
@@ -573,6 +574,12 @@
       S.backErr = 'Couldn’t reach your Google data (' + why + ') — retrying';
       if (!S.back) { S.back = load('back'); if (S.back) render(); }
     });
+  }
+  function staleBadge() { // when the Google data couldn't refresh for a while, say how old it is instead of quietly showing it
+    var b = document.getElementById('stale'), g = S.back && S.back.generated ? new Date(S.back.generated) : null, old = g && !DEMO && Date.now() - g > 40 * 60000;
+    if (!old) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('div'); b.id = 'stale'; b.style.cssText = 'position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:60;padding:5px 14px;border-radius:999px;background:rgba(20,10,10,.72);color:#ffcf9a;font:600 13px system-ui,sans-serif;pointer-events:none'; document.body.appendChild(b); }
+    var hh = g.getHours(); b.textContent = 'Google data from ' + (hh % 12 || 12) + ':' + ('0' + g.getMinutes()).slice(-2) + (hh < 12 ? ' AM' : ' PM') + (Date.now() - g > 86400000 ? ' ' + MONL[g.getMonth()] + ' ' + g.getDate() : '') + ' · retrying';
   }
   function loadAllPhotos() { // a big photo folder comes separately (and once an hour)
     S.photosAt = Date.now();
@@ -2374,6 +2381,7 @@
       '<div style="display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:12px;min-height:0">' + issCard + metCard + '</div>' +
       '<div class="glass" style="grid-column:1 / span 2;padding:12px 18px;height:' + (54 + rows.length * 30) + 'px"><div class="lbl" style="margin-bottom:4px">Tonight, dark to dawn</div><div style="height:calc(100% - 20px)">' + timeline + '</div></div></div>';
   }
+  function agoText(t) { var m = Math.round((Date.now() - new Date(t)) / 60000); return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' hr ago' : Math.round(m / 1440) + ' days ago'; }
   function gasOK() { var g = S.back && S.back.gas; return g && g.prices && g.prices.now ? g : null; }
   function gasBleed(top) {
     var g = gasOK(); if (!g) return emptyBleed('Loading…');
@@ -2411,7 +2419,7 @@
       '<div style="font-size:17px;opacity:.75">' + lo.count + ' stations within ' + lo.radius + ' mi</div>' +
       (num(lo.avg) && num(best.regular) && lo.avg - best.regular >= 0.05 ? '<div style="font-size:20px;font-weight:800;color:#7fdc9a;margin-top:10px">Save ' + Math.round((lo.avg - best.regular) * 100) + '¢/gal vs average</div>' : '') + '</div></div>' +
       '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;height:180px">' + tiles.join('') + '</div>' +
-      '<div style="font-size:14px;opacity:.55;text-align:right">Station prices from ' + esc(lo.source || 'Google Maps') + ' · state averages from AAA</div></div>';
+      '<div style="font-size:14px;opacity:.55;text-align:right">Station prices from ' + esc(lo.source || 'Google Maps') + (lo.at ? ' · checked ' + agoText(lo.at) : '') + ' · state averages from AAA</div></div>';
   }
   // Recipes of the day come from the Apps Script (the family's list + new ideas, 3–5 of each); they take turns every 10 minutes.
   // If that isn't there yet, the older one-dinner-one-treat ideas from TheMealDB fill in.
