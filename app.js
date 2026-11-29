@@ -464,7 +464,7 @@
             return g;
           });
           var live = evs.filter(function (g) { return g.state === 'in'; });
-          var past = evs.filter(function (g) { return g.state === 'post' && (n - g.date) < 10 * 86400000; }).sort(function (a, b) { return b.date - a.date; });
+          var past = evs.filter(function (g) { return g.state === 'post' && (n - g.date) < 2 * 86400000; }).sort(function (a, b) { return b.date - a.date; });
           var next = evs.filter(function (g) { return g.state === 'pre' && g.date - n < 10 * 86400000; }).sort(function (a, b) { return a.date - b.date; });
           return live.length ? [live[0], next[0]] : [past[0], next[0]];
         });
