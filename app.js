@@ -441,7 +441,9 @@
         full: t.displayName || '', nick: t.name || t.nickname || '', loc: t.location || '' };
     });
     var status = st.state === 'pre' ? whenLabel(d) : (st.shortDetail || st.detail || '');
-    return { id: ev.id, sport: sport, league: league, lg: label, state: st.state, status: status, date: d, teams: teams };
+    var cs = comp.status || ev.status || {}, tv = [].concat.apply([], (comp.broadcasts || []).map(function (b) { return b.names || []; })).concat((comp.geoBroadcasts || []).filter(function (b) { return b.market && /national/i.test(b.market.type || ''); }).map(function (b) { return (b.media && b.media.shortName) || 'national'; }));
+    return { id: ev.id, sport: sport, league: league, lg: label, state: st.state, status: status, date: d, teams: teams,
+      period: +cs.period || 0, clock: cs.clock != null ? +cs.clock : null, note: ((comp.notes || [])[0] || {}).headline || '', postseason: !!(ev.season && ev.season.type === 3), tv: tv.join(' ') };
   }
   function bowlLabel(note) { // "CFP Quarterfinal at the Rose Bowl Game" → "CFP · Rose Bowl"; "Duke's Mayo Bowl" stays
     var b = (/([A-Z][\w'.&-]*\s)+Bowl/.exec(note) || [])[0] || '';
@@ -470,7 +472,9 @@
         });
       }).catch(function () { miss.push((tm.name || tm.team) + ' (' + label + ')'); return []; });
     });
-    var fills = C.fillLeagues.map(function (lg) {
+    var fillLeagues = (C.fillLeagues || []).filter(function (lg) { return lg.league !== 'nhl'; }); // no hockey in the open spots
+    if (!fillLeagues.some(function (lg) { return lg.league === 'mens-college-basketball'; })) fillLeagues.push({ sport: 'basketball', league: 'mens-college-basketball', label: 'CBB' });
+    var fills = fillLeagues.map(function (lg) {
       return getJSON(ESPN + lg.sport + '/' + lg.league + '/scoreboard').then(function (j) {
         return (j.events || []).map(function (e) { return parseEvent(e, lg.sport, lg.league, lg.label); });
       }).catch(function () { return []; });
@@ -502,15 +506,43 @@
       (r[2] || []).filter(function (g) { return g.state === 'in' || (g.state === 'post' && n - g.date < 18 * 3600000) || (g.state === 'pre' && g.date - n < 30 * 3600000); })
         .sort(function (a, b) { return bowlRank(a) - bowlRank(b) || a.date - b.date; }).forEach(add);
       var mine = out.length; // your teams always make it; other live games and today's slate fill the rest
-      fillAll.filter(function (g) { return g.state === 'in'; }).forEach(add);
-      var rank = function (g) { return g.state === 'pre' ? 1 : 2; };
-      fillAll.filter(function (g) { return dayDiff(n, g.date) >= -1 && dayDiff(n, g.date) <= 2; })
-        .sort(function (a, b) { return rank(a) - rank(b) || (rank(a) === 1 ? a.date - b.date : b.date - a.date); }).forEach(add);
+      // The open spots: the biggest games first (see bigTier), at most 2 from one league unless they're tier 1–4
+      var hr = new Date(n).getHours(), when = function (g) { return g.state === 'in' ? 0 : g.state === 'pre' ? 1 : 2; };
+      var pool = fillAll.filter(function (g) {
+        if (seen[g.id]) return false;
+        if (g.state === 'in') return true;
+        if (g.state === 'post') return dayDiff(g.date, n) === 0 || (dayDiff(g.date, n) === 1 && hr < 12); // last night's finals until noon
+        return g.date - n < 30 * 3600000;
+      }).map(function (g) { g.tier = bigTier(g); return g; })
+        .sort(function (a, b) { return a.tier - b.tier || when(a) - when(b) || bigScore(b) - bigScore(a) || (when(a) === 2 ? b.date - a.date : a.date - b.date); });
+      var perLg = {}, held = [];
+      pool.forEach(function (g) { perLg[g.league] = perLg[g.league] || 0; if (g.tier <= 4 || perLg[g.league] < 2) { perLg[g.league]++; add(g); } else held.push(g); });
+      held.forEach(add); // only used if nothing else is left to fill a page
       var size = Math.min(12, Math.max(6, Math.ceil(mine / 6) * 6)); // full pages of 6 tiles
       out = keepKnown(out); all = keepKnown(all); fillColors(out.concat(all)); // cached colors go on right away
       S.games = out.slice(0, Math.max(size, mine)); S.mine = all; S.teamMiss = miss; S.scoresErr = null; featureGames().forEach(ensureSummary); liveList().forEach(ensureSummary); standingsLeagues(); refresh(['home', 'scores', 'live']);
       Promise.all([fillRecords(S.games.concat(all)), fillColors(S.games.concat(all))]).then(function () { if (S.screen === 'scores' || S.screen === 'home' || S.screen === 'live') render(); });
     }).catch(function () { S.scoresErr = 'Scores unavailable — retrying'; refresh(['home', 'scores']); });
+  }
+  // How big a game is, 1 (biggest) to 7, for the Scores spots after your teams
+  function recPct(t) { var m = /^(\d+)-(\d+)(?:-(\d+))?/.exec(t.rec || ''); if (!m) return 0.5; var w = +m[1], l = +m[2], tt = +(m[3] || 0); return w + l + tt ? (w + tt / 2) / (w + l + tt) : 0.5; }
+  function bigTier(g) {
+    var a = g.teams[0] || {}, b = g.teams[1] || {}, nfl = g.league === 'nfl', col = /college/.test(g.league);
+    var margin = Math.abs((+a.score || 0) - (+b.score || 0)), late = g.state === 'in' && (
+      g.sport === 'football' ? g.period >= 4 && margin <= 8 :
+      g.sport === 'basketball' ? (col ? g.period >= 2 : g.period >= 4) && (g.period > (col ? 2 : 4) || g.clock == null || g.clock <= 300) && margin <= 6 : false);
+    if (late) return 1;
+    var hh = g.date.getHours();
+    if ((col && a.rank && b.rank) || (nfl && (hh >= 19 || recPct(a) > 0.5 && recPct(b) > 0.5))) return 2;
+    if (g.postseason || /championship|playoff|bowl|tournament|final four|elite eight|sweet 16/i.test(g.note)) return 3;
+    if (col && a.rank && b.rank && a.rank <= 10 && b.rank <= 10) return 4;
+    if ((g.league === 'nba' && /espn|abc|tnt|nbc|peacock|prime|tbs|national/i.test(g.tv)) || (col && ((a.rank && a.rank <= 10) || (b.rank && b.rank <= 10)))) return 5;
+    if (nfl) return 6;
+    return 7;
+  }
+  function bigScore(g) { // inside a tier: better ranked matchups, then better records
+    var a = g.teams[0] || {}, b = g.teams[1] || {}, rk = (a.rank ? 26 - a.rank : 0) + (b.rank ? 26 - b.rank : 0);
+    return rk * 2 + recPct(a) + recPct(b);
   }
   function morrisGames() {
     var b = S.back, m = C.morris; if (!m.enabled || !b || !b.morris) return [];
