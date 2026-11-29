@@ -464,8 +464,8 @@
             return g;
           });
           var live = evs.filter(function (g) { return g.state === 'in'; });
-          var past = evs.filter(function (g) { return g.state === 'post' && (n - g.date) < 2 * 86400000; }).sort(function (a, b) { return b.date - a.date; });
-          var next = evs.filter(function (g) { return g.state === 'pre' && g.date - n < 10 * 86400000; }).sort(function (a, b) { return a.date - b.date; });
+          var past = evs.filter(function (g) { return g.state === 'post' && (n - g.date) < 8 * 86400000; }).sort(function (a, b) { return b.date - a.date; });
+          var next = evs.filter(function (g) { return g.state === 'pre' && g.date - n < 15 * 86400000; }).sort(function (a, b) { return a.date - b.date; });
           return live.length ? [live[0], next[0]] : [past[0], next[0]];
         });
       }).catch(function () { miss.push((tm.name || tm.team) + ' (' + label + ')'); return []; });
@@ -490,7 +490,10 @@
       // one tile per team: live > last night's final > next game this week > final in the last 10 days
       var tile = function (pair) {
         var a = pair.filter(Boolean), past = a.filter(function (g) { return g.state === 'post'; })[0], next = a.filter(function (g) { return g.state === 'pre'; })[0];
-        return a.filter(function (g) { return g.state === 'in'; })[0] || (past && n - past.date < 18 * 3600000 ? past : null) || (next && next.date - n < 7 * 86400000 ? next : null) || past || null;
+        var live = a.filter(function (g) { return g.state === 'in'; })[0]; if (live) return live;
+        if (past && past.league === 'nfl' && past.date >= nflWeekStart()) return past; // NFL: this week's score stays through Monday; Tuesday it's the next game
+        var ahead = (past || next || {}).sport === 'football' ? 14 : 7; // football looks two weeks out (bye weeks, waiting on a bowl); everything else one
+        return (past && n - past.date < 18 * 3600000 ? past : null) || (next && next.date - n < ahead * 86400000 ? next : null) || (past && n - past.date < 2 * 86400000 ? past : null) || null;
       };
       var mineTiles = r[0].map(tile).filter(Boolean);
       mineTiles.filter(function (g) { return g.state === 'in'; }).forEach(add);
