@@ -474,6 +474,7 @@
     });
     var fillLeagues = (C.fillLeagues || []).filter(function (lg) { return lg.league !== 'nhl'; }); // no hockey in the open spots
     if (!fillLeagues.some(function (lg) { return lg.league === 'mens-college-basketball'; })) fillLeagues.push({ sport: 'basketball', league: 'mens-college-basketball', label: 'CBB' });
+    if (!fillLeagues.some(function (lg) { return lg.league === 'mlb'; })) fillLeagues.push({ sport: 'baseball', league: 'mlb', label: 'MLB' });
     var fills = fillLeagues.map(function (lg) {
       return getJSON(ESPN + lg.sport + '/' + lg.league + '/scoreboard').then(function (j) {
         return (j.events || []).map(function (e) { return parseEvent(e, lg.sport, lg.league, lg.label); });
@@ -514,7 +515,7 @@
         if (g.state === 'post') return dayDiff(g.date, n) === 0 || (dayDiff(g.date, n) === 1 && hr < 12); // last night's finals until noon
         return g.date - n < 30 * 3600000;
       }).map(function (g) { g.tier = bigTier(g); return g; })
-        .sort(function (a, b) { return a.tier - b.tier || when(a) - when(b) || bigScore(b) - bigScore(a) || (when(a) === 2 ? b.date - a.date : a.date - b.date); });
+        .sort(function (a, b) { return a.tier - b.tier || (a.tier === 1 ? lgOrder(a) - lgOrder(b) : 0) || when(a) - when(b) || bigScore(b) - bigScore(a) || (when(a) === 2 ? b.date - a.date : a.date - b.date); });
       var perLg = {}, held = [];
       pool.forEach(function (g) { perLg[g.league] = perLg[g.league] || 0; if (g.tier <= 4 || perLg[g.league] < 2) { perLg[g.league]++; add(g); } else held.push(g); });
       held.forEach(add); // only used if nothing else is left to fill a page
@@ -530,16 +531,19 @@
     var a = g.teams[0] || {}, b = g.teams[1] || {}, nfl = g.league === 'nfl', col = /college/.test(g.league);
     var margin = Math.abs((+a.score || 0) - (+b.score || 0)), late = g.state === 'in' && (
       g.sport === 'football' ? g.period >= 4 && margin <= 8 :
-      g.sport === 'basketball' ? (col ? g.period >= 2 : g.period >= 4) && (g.period > (col ? 2 : 4) || g.clock == null || g.clock <= 300) && margin <= 6 : false);
+      g.sport === 'basketball' ? (col ? g.period >= 2 : g.period >= 4) && (g.period > (col ? 2 : 4) || g.clock == null || g.clock <= 300) && margin <= 6 :
+      g.sport === 'baseball' ? g.period >= 8 && margin <= 2 : false);
     if (late) return 1;
     var hh = g.date.getHours();
     if ((col && a.rank && b.rank) || (nfl && (hh >= 19 || recPct(a) > 0.5 && recPct(b) > 0.5))) return 2;
     if (g.postseason || /championship|playoff|bowl|tournament|final four|elite eight|sweet 16/i.test(g.note)) return 3;
     if (col && a.rank && b.rank && a.rank <= 10 && b.rank <= 10) return 4;
     if ((g.league === 'nba' && /espn|abc|tnt|nbc|peacock|prime|tbs|national/i.test(g.tv)) || (col && ((a.rank && a.rank <= 10) || (b.rank && b.rank <= 10)))) return 5;
+    if (g.league === 'mlb' && (/espn|abc|fox|fs1|tbs|nbc|peacock|prime|apple|netflix|national/i.test(g.tv) || recPct(a) > 0.5 && recPct(b) > 0.5)) return 5;
     if (nfl) return 6;
     return 7;
   }
+  function lgOrder(g) { var o = ['nfl', 'mens-college-basketball', 'college-football', 'mlb', 'nba'].indexOf(g.league); return o < 0 ? 9 : o; } // close finishes: NFL first, then college hoops, college football, MLB, NBA
   function bigScore(g) { // inside a tier: better ranked matchups, then better records
     var a = g.teams[0] || {}, b = g.teams[1] || {}, rk = (a.rank ? 26 - a.rank : 0) + (b.rank ? 26 - b.rank : 0);
     return rk * 2 + recPct(a) + recPct(b);
