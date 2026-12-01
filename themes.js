@@ -32,7 +32,7 @@
       panel: panel('50,22,10', 0.64), edge: 'rgba(255,190,130,0.28)', accent: '#ffb35c', ink: '#2a1004', muted: '#f2e0cc', r: 14, r2: 10 }),
     11: L({ id: 'november', title: 'Hello, November', fonts: ['Fraunces:opsz,wght@9..144,700', 'Inter:wght@400;500;600;700'], head: "'Fraunces', Georgia, serif", body: "'Inter', system-ui, sans-serif",
       panel: panel('34,14,30'), edge: 'rgba(255,210,190,0.24)', accent: '#f7b27a', ink: '#2a1406', muted: '#ecd8e2', r: 20, r2: 12 }),
-    12: L({ id: 'december', title: 'Hello, December', fonts: ['DM Serif Display', 'Nunito:wght@400;600;700;800'], head: "'DM Serif Display', Georgia, serif", body: "'Nunito', system-ui, sans-serif", headW: 400, titleSize: 36, h2: 36,
+    12: L({ id: 'december', title: 'Hello, December', fonts: ['DM Serif Display', 'Inter:wght@300;400;500;600;700;800;900'], head: "'DM Serif Display', Georgia, serif", body: "'Inter', system-ui, sans-serif", headW: 400, titleSize: 36, h2: 36,
       panel: panel('14,36,26', 0.64), edge: 'rgba(232,200,114,0.32)', accent: '#e8c872', ink: '#2a1e04', muted: '#e6eadc', r: 28, r2: 18 })
   };
 
