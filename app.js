@@ -443,7 +443,7 @@
     var status = st.state === 'pre' ? whenLabel(d) : (st.shortDetail || st.detail || '');
     var cs = comp.status || ev.status || {}, tv = [].concat.apply([], (comp.broadcasts || []).map(function (b) { return b.names || []; })).concat((comp.geoBroadcasts || []).filter(function (b) { return b.market && /national/i.test(b.market.type || ''); }).map(function (b) { return (b.media && b.media.shortName) || 'national'; }));
     return { id: ev.id, sport: sport, league: league, lg: label, state: st.state, status: status, date: d, teams: teams,
-      period: +cs.period || 0, clock: cs.clock != null ? +cs.clock : null, note: ((comp.notes || [])[0] || {}).headline || '', postseason: !!(ev.season && ev.season.type === 3), tv: tv.join(' ') };
+      period: +cs.period || 0, clock: cs.clock != null ? +cs.clock : null, note: ((comp.notes || [])[0] || {}).headline || '', postseason: !!(ev.season && ev.season.type === 3), tv: tv.join(' '), tv1: tv[0] || '' };
   }
   function bowlLabel(note) { // "CFP Quarterfinal at the Rose Bowl Game" → "CFP · Rose Bowl"; "Duke's Mayo Bowl" stays
     var b = (/([A-Z][\w'.&-]*\s)+Bowl/.exec(note) || [])[0] || '';
@@ -451,7 +451,10 @@
     return b || 'Bowl game';
   }
   function loadScores() {
-    if (DEMO) { S.games = demoGames(); render(); return Promise.resolve(); }
+    if (DEMO) { // window.__GAMES: test games for previews
+      S.games = window.__GAMES ? window.__GAMES.map(function (g) { g.date = new Date(g.date); g.tier = bigTier(g); return g; }) : demoGames();
+      if (window.__GAMES) S.dayTop = S.games.filter(function (g) { return g.state !== 'post'; }).sort(function (a, b) { return a.tier - b.tier || bigScore(b) - bigScore(a) || a.date - b.date; }).slice(0, 5);
+      render(); return Promise.resolve(); }
     var n = now(), out = [], seen = {}, miss = [];
     function add(g) { if (g && !seen[g.id]) { seen[g.id] = 1; out.push(g); } }
     var followed = C.teams.map(function (tm) {
@@ -519,6 +522,9 @@
       var perLg = {}, held = [];
       pool.forEach(function (g) { perLg[g.league] = perLg[g.league] || 0; if (g.tier <= 4 || perLg[g.league] < 2) { perLg[g.league]++; add(g); } else held.push(g); });
       held.forEach(add); // only used if nothing else is left to fill a page
+      var today = all.concat(fillAll, r[2] || []), tseen = {};
+      S.dayTop = today.filter(function (g) { if (tseen[g.id] || !sameDay(g.date, new Date(n)) || g.state === 'post') return false; tseen[g.id] = 1; return true; })
+        .map(function (g) { g.tier = g.tier || bigTier(g); return g; }).sort(function (a, b) { return a.tier - b.tier || bigScore(b) - bigScore(a) || a.date - b.date; }).slice(0, 5);
       var size = Math.min(12, Math.max(6, Math.ceil(mine / 6) * 6)); // full pages of 6 tiles
       out = keepKnown(out); all = keepKnown(all); fillColors(out.concat(all)); // cached colors go on right away
       S.games = out.slice(0, Math.max(size, mine)); S.mine = all; S.teamMiss = miss; S.scoresErr = null; featureGames().forEach(ensureSummary); liveList().forEach(ensureSummary); standingsLeagues(); refresh(['home', 'scores', 'live']);
@@ -542,6 +548,52 @@
     if (g.league === 'mlb' && (/espn|abc|fox|fs1|tbs|nbc|peacock|prime|apple|netflix|national/i.test(g.tv) || recPct(a) > 0.5 && recPct(b) > 0.5)) return 5;
     if (nfl) return 6;
     return 7;
+  }
+  // ---- Big games: the night's biggest games that aren't your teams get their own full page (at most 2)
+  function bigBase(g) { var keep = { state: g.state }; g.state = 'pre'; var t = bigTier(g); g.state = keep.state; return t; } // how big it is on paper, not counting a close finish
+  function bigOK(g, t) { return t <= 2 || (t === 3 && (!/college-football/.test(g.league) || /playoff|cfp|championship/i.test(g.note))); } // ordinary bowl games don't count
+  function bigGames() {
+    var n = new Date(now()), hr = n.getHours();
+    var list = (S.games || []).filter(function (g) {
+      if (g.followed || g.morris || !g.date || (g.teams || []).length !== 2) return false;
+      if (g.state === 'in') return true;
+      if (g.state === 'post') return dayDiff(g.date, n) === 0 || (dayDiff(g.date, n) === 1 && hr < 12); // the final stays until noon
+      return sameDay(g.date, n);
+    });
+    var paper = list.map(function (g) { return { g: g, t: bigBase(g) }; }).filter(function (x) { return bigOK(x.g, x.t); }).sort(function (a, b) { return a.t - b.t || bigScore(b.g) - bigScore(a.g); });
+    var gotn = paper[0] && paper[0].g, out = gotn ? [gotn] : [];
+    var rest = list.filter(function (g) { return g !== gotn; }).map(function (g) { return { g: g, t: bigTier(g) }; }).filter(function (x) { return bigOK(x.g, x.t); })
+      .sort(function (a, b) { return a.t - b.t || bigScore(b.g) - bigScore(a.g); });
+    if (rest[0]) out.push(rest[0].g);
+    out.forEach(function (g, i) { g.big = i === 0 ? 'Game of the Night' : 'Big game'; });
+    list.forEach(function (g) { if (out.indexOf(g) < 0) delete g.big; });
+    return out;
+  }
+  function whyBig(g) {
+    var a = g.teams[0] || {}, b = g.teams[1] || {}, col = /college/.test(g.league);
+    if (g.state === 'in' && bigTier(g) === 1) return 'Close finish';
+    if (col && a.rank && b.rank) return a.rank <= 10 && b.rank <= 10 ? 'Top 10 vs. Top 10' : 'Ranked vs. ranked';
+    if (g.postseason || /playoff|championship/i.test(g.note)) return bowlLabel(g.note || '').replace(/^CFP · /, 'Playoff · ') || 'Postseason';
+    if (g.league === 'nfl') return g.date.getHours() >= 19 ? 'Prime time' : 'Two winning teams';
+    if ((g.league === 'nba' || g.league === 'mlb') && /espn|abc|tnt|nbc|peacock|prime|tbs|fox|fs1|apple|netflix|national/i.test(g.tv)) return 'National TV';
+    if (/college/.test(g.league) && ((g.teams[0] || {}).rank || (g.teams[1] || {}).rank)) return 'Top 10 team';
+    return 'Best records';
+  }
+  // ---- Upset alert: a ranked college team losing to an unranked one in the second half
+  function isUpset(g) {
+    if (g.state !== 'in' || !/college/.test(g.league)) return false;
+    var a = g.teams[0], b = g.teams[1], ra = rankOf(a, g.league), rb = rankOf(b, g.league);
+    if (!!ra === !!rb) return false;
+    var fav = ra ? a : b, dog = ra ? b : a, late = g.sport === 'football' ? g.period >= 3 : g.period >= 2;
+    return late && (parseFloat(fav.score) || 0) < (parseFloat(dog.score) || 0);
+  }
+  // ---- your models' plays: a gold dot on games where one of them has a pick
+  var ABBR_FIX = { GS: 'GSW', NY: 'NYK', SA: 'SAS', NO: 'NOP', UTAH: 'UTA', WSH: 'WAS', PHO: 'PHX', BRK: 'BKN', JAC: 'JAX', LA: 'LAR' };
+  function abbrKey(x) { x = String(x || '').toUpperCase(); return ABBR_FIX[x] || x; }
+  function hasPlay(g) {
+    var ms = models(); if (!ms || !/^(nba|nfl)$/.test(g.league)) return false;
+    var ab = g.teams.map(function (t) { return abbrKey(t.abbr); });
+    return ms.some(function (m) { return (m.plays || []).some(function (p) { return (p.league || (/nfl/i.test(m.name) ? 'nfl' : 'nba')) === g.league && (ab.indexOf(abbrKey(p.team)) >= 0 || ab.indexOf(abbrKey(p.opp)) >= 0); }); });
   }
   function lgOrder(g) { var o = ['nfl', 'mens-college-basketball', 'college-football', 'mlb', 'nba'].indexOf(g.league); return o < 0 ? 9 : o; } // close finishes: NFL first, then college hoops, college football, MLB, NBA
   function bigScore(g) { // inside a tier: better ranked matchups, then better records
@@ -1240,10 +1292,12 @@
       return g.state === 'post' ? n - g.date < 2 * 86400000 : g.date - n < 4 * 86400000;
     });
     var rank = function (g) { return g.state === 'in' ? 0 : g.state === 'post' ? 1 : 2; };
-    return list.sort(function (a, b) { return rank(a) - rank(b) || (rank(a) === 1 ? b.date - a.date : a.date - b.date); }).slice(0, 8);
+    list = list.sort(function (a, b) { return rank(a) - rank(b) || (rank(a) === 1 ? b.date - a.date : a.date - b.date); }).slice(0, 8);
+    bigGames().forEach(function (g) { if (list.indexOf(g) < 0) list.push(g); });
+    return list;
   }
   function pageList(screen) {
-    if (screen === 'scores') { var gp = []; for (var i = 0; i < Math.max(1, Math.ceil(S.games.length / 6)); i++) gp.push('grid:' + i); return gp.concat(featureGames().map(function (g) { return 'g:' + g.id; }), standingsLeagues().map(function (l) { return 'st:' + l; }), collegePages()); }
+    if (screen === 'scores') { var gp = weekendPreview() ? ['wk'] : []; for (var i = 0; i < Math.max(1, Math.ceil(S.games.length / 6)); i++) gp.push('grid:' + i); return gp.concat(featureGames().map(function (g) { return 'g:' + g.id; }), standingsLeagues().map(function (l) { return 'st:' + l; }), collegePages()); }
     if (screen === 'plays') { var pm = models(); return pm && pm.length ? pm.map(function (m, i) { return 'm:' + i; }) : ['main']; }
     if (screen === 'news') { var nw = newsStories(), np = nw && nw.length ? nw.map(function (s, i) { return 's:' + i; }) : ['empty']; if (S.hist && S.hist.length) np.push('hist'); if (gasOK()) np.push('gas'); return np; }
     if (screen === 'weather') return S.alerts.map(function (a, i) { return 'al:' + i; }).concat(S.wx ? ['now', 'details', 'hours', 'week', 'sky'].concat(window.Astronomy && S.wx.setD ? ['tonight'] : [], ['radar']) : S.alerts.length ? [] : ['empty']);
@@ -1284,6 +1338,7 @@
 
   // ---- scores
   function scoresBody(p) {
+    if (p === 'wk') return note('Today\u2019s biggest games');
     if (p.indexOf('grid') === 0) return scoresHTML(+p.split(':')[1] || 0);
     var g = findGame(p.slice(2));
     if (!g) return note('Game not found');
@@ -1695,6 +1750,7 @@
     if (String(p).indexOf('bk:') === 0) return bracketBleed(top);
     if (S.screen === 'plays') return playsBleed(p, top);
     if (S.screen === 'news') return p === 'hist' ? histBleed(top) : p === 'gas' ? gasBleed(top) : newsBleed(p, top);
+    if (S.screen === 'scores' && p === 'wk') return weekendBleed(top);
     if (S.screen === 'scores') return String(p).indexOf('grid') === 0 ? scoreboardBleed(+p.split(':')[1] || 0, top) : gameBleed(findGame(p.slice(2)), top);
     return weatherBleed(p, top);
   }
@@ -1745,6 +1801,24 @@
     if (m) return [m[1], (m[2].toUpperCase() + ' · ' + s.replace(m[0], '').replace(/^[\s,]+|[\s,]+$/g, '').replace(/\s*,\s*,/g, ',')).replace(/ · $/, '')];
     m = /^\s*(\d+(\.\d+)?)/.exec(s); return m ? [m[1], s.slice(m[0].length).replace(/^[\s,]+/, '')] : [s, ''];
   }
+  function weekendPreview() { var n = new Date(now()), d = n.getDay(), h = n.getHours(); return (d === 0 || d === 6) && h >= 6 && h < 13 && (S.dayTop || []).length >= 3; }
+  function weekendBleed(top) {
+    var n = new Date(now()), list = S.dayTop || [];
+    var row = function (g) {
+      var a = g.teams[0], b = g.teams[1], big = g.tier <= 3;
+      var nm = function (t) { var r = rankOf(t, g.league); return (r ? '<span style="color:var(--accent);font-size:24px;margin-right:4px">#' + r + '</span>' : '') + esc(t.name); };
+      return '<div style="display:flex;align-items:center;gap:24px;height:104px;padding:0 26px;border-radius:18px;background:rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.12)">' +
+        '<div style="width:14px;height:58px;border-radius:7px;background:' + (big ? 'var(--accent)' : 'rgba(255,255,255,.35)') + '"></div>' +
+        '<div style="width:150px"><div style="font-size:30px;font-weight:900">' + (g.state === 'in' ? '<span style="color:#ff6b6b">LIVE</span>' : esc(hm(g.date).replace(/ (AM|PM)$/, ''))) + '</div><div style="font-size:16px;font-weight:700;opacity:.7">' + esc(g.state === 'in' ? g.status : (g.tv1 || g.lg)) + '</div></div>' +
+        '<div style="display:flex;gap:10px;align-items:center">' + logoDisc(a, 52) + logoDisc(b, 52) + '</div>' +
+        '<div class="ellip" style="flex:1;min-width:0;font-size:32px;font-weight:800">' + nm(a) + (b.home ? ' at ' : ' vs. ') + nm(b) + '</div>' +
+        '<div style="padding:7px 14px;border-radius:999px;background:rgba(232,200,114,.18);color:#e8c872;font-size:15px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap">' + esc(g.lg + ' · ' + (g.followed ? 'Your team' : whyBig(g))) + '</div></div>';
+    };
+    return '<div style="position:absolute;inset:0;background:radial-gradient(ellipse at 20% 0%,#2a2036 0%,#0e0b14 70%)"></div>' +
+      '<div class="btag" style="background:linear-gradient(90deg,#e8c872,#c9a048);color:#2a1e04">' + DOWL[n.getDay()] + '\u2019s big games</div>' + top +
+      '<div class="head" style="position:absolute;left:56px;top:84px;font-size:46px">Today\u2019s ' + list.length + ' biggest games</div>' +
+      '<div style="position:absolute;left:56px;right:56px;top:160px;display:flex;flex-direction:column;gap:12px">' + list.map(row).join('') + '</div>';
+  }
   function gameBleed(g, top, takeover) {
     if (!g) return '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">' + note('Game not found') + '</div>';
     var sum = S.sum[g.id] && S.sum[g.id].j; if (!sum && !g.morris) ensureSummary(g);
@@ -1763,13 +1837,14 @@
         (sub ? '<div style="font-size:26px;font-weight:700;opacity:.85;color:' + teamInk(col) + '">' + esc(sub) + '</div>' : '') + '</div>' +
         '<div style="width:290px;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.28);color:#fff">' + right + '</div></div>';
     };
-    var status = g.state === 'pre' ? (sameDay(g.date, now()) ? 'Today' : DOWL[g.date.getDay()]) + ' · ' + hm(g.date) + (sum && sum.tv ? ' · ' + sum.tv : '') : g.state === 'in' ? 'Live · ' + g.status : g.status + (sum && sum.venue ? ' · ' + sum.venue : '');
+    var status = g.state === 'pre' ? (sameDay(g.date, now()) ? 'Today' : DOWL[g.date.getDay()]) + ' · ' + hm(g.date) + (sum && sum.tv ? ' · ' + sum.tv : g.tv1 ? ' · ' + g.tv1 : '') : g.state === 'in' ? 'Live · ' + g.status : g.status + (sum && sum.venue ? ' · ' + sum.venue : '');
     var bottom = g.state === 'pre' ? previewCards(g, sum) : g.state === 'in' && lv ? liveCards(g, lv, teams) : statCards(g, sum, teams);
     if (takeover) status = (g.state === 'in' ? 'Live · ' + g.status : 'Final · ' + g.status.replace(/^Final\s*[·/-]?\s*/i, '')).replace(/ · $/, '');
     // arena lights: each team's color glows in from its own side
     return '<div style="position:absolute;inset:0;background:radial-gradient(ellipse 75% 90% at 0% 10%,' + glowColor(a) + '99,transparent 70%),radial-gradient(ellipse 75% 90% at 100% 90%,' + glowColor(b) + '99,transparent 70%),radial-gradient(ellipse at 50% 50%,#151a20,#07090c 80%)"></div>' +
       '<div style="position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 2px,transparent 2px 120px)"></div>' +
-      btag(esc(g.lg) + (g.state === 'pre' ? ' · Up next' : g.state === 'in' ? ' · Live' : ' · Final')) + top + (crunch ? '<div class="btag" style="left:auto;right:240px;background:#c62828;animation:blink 1.4s ease-in-out infinite">Close finish</div>' : '') +
+      (g.big ? '<div class="btag" style="background:linear-gradient(90deg,#e8c872,#c9a048);color:#2a1e04">★ ' + esc(g.big) + ' · ' + esc(g.lg) + ' · ' + esc(g.state === 'post' ? 'Final' : whyBig(g)) + '</div>'
+        : btag(esc(g.lg) + (g.state === 'pre' ? ' · Up next' : g.state === 'in' ? ' · Live' : ' · Final'))) + top + (crunch ? '<div class="btag" style="left:auto;right:240px;background:#c62828;animation:blink 1.4s ease-in-out infinite">Close finish</div>' : '') +
       '<div style="position:absolute;left:56px;right:56px;top:88px;display:flex;flex-direction:column;gap:12px">' + bar(a) + bar(b) +
       '<div style="align-self:center;margin-top:2px;padding:7px 22px;border-radius:999px;font-size:17px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;' + (g.state === 'in' ? 'background:#c62828' : 'background:rgba(255,255,255,.14)') + '">' + esc(status) + '</div></div>' + bottom;
   }
@@ -1815,20 +1890,24 @@
     if (!S.games.length) return '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">' + note(esc(S.scoresErr || 'Loading scores…')) + '</div>';
     var list = S.games.slice(pgIdx * 6, pgIdx * 6 + 6), n = now();
     var cards = list.map(function (g, k) {
-      var a = g.teams[0], b = g.teams[1], ca = teamBg(a), cb = teamBg(b), live = g.state === 'in';
+      var a = g.teams[0], b = g.teams[1], ca = teamBg(a), cb = teamBg(b), live = g.state === 'in', upset = isUpset(g), gotn = g.big === 'Game of the Night', dot = hasPlay(g);
       var side = function (t, right) {
         var lose = g.state === 'post' && !t.winner;
         return '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;text-align:center;' + (lose ? 'opacity:.62' : '') + '">' + logoDisc(t, 80) +
           '<div class="ellip" style="max-width:100%;font-size:' + (t.name.length > 11 ? 20 : 24) + 'px;font-weight:900;line-height:1.1;text-shadow:0 2px 8px rgba(0,0,0,.35)">' + rankTag(t, g.league) + esc(t.name) + '</div><div style="font-size:16px;font-weight:700;opacity:.85;line-height:1">' + esc(t.rec || '') + '</div></div>';
       };
-      var mid = g.state === 'pre' ? '<div style="font-size:24px;font-weight:900;opacity:.9">VS</div>'
+      var mid = g.state === 'pre' ? '<div style="text-align:center"><div style="font-size:24px;font-weight:900;opacity:.9">VS</div>' + (g.tv1 ? '<div style="margin-top:6px;font-size:15px;font-weight:800;opacity:.85;white-space:nowrap">' + esc(g.tv1) + '</div>' : '') + '</div>'
         : '<div style="font-size:66px;font-weight:900;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:0 2px 12px rgba(0,0,0,.45)"><span style="' + (g.state === 'post' && !a.winner ? 'opacity:.55' : '') + '">' + esc(a.score) + '</span><span style="opacity:.45;font-weight:300"> – </span><span style="' + (g.state === 'post' && !b.winner ? 'opacity:.55' : '') + '">' + esc(b.score) + '</span></div>';
       return '<button type="button" class="tap" data-open="game:' + (pgIdx * 6 + k) + '" style="position:relative;display:block;border-radius:20px;overflow:hidden;box-shadow:0 10px 24px rgba(0,0,0,.4);color:#fff">' +
         '<div style="position:absolute;inset:0;background:linear-gradient(112deg,' + ca + ' 0%,' + ca + ' 49.6%,' + cb + ' 50.4%,' + cb + ' 100%)"></div>' +
         '<div style="position:absolute;left:0;top:0;bottom:0;width:8px;background:' + (a.c2 || '#fff') + '"></div><div style="position:absolute;right:0;top:0;bottom:0;width:8px;background:' + (b.c2 || '#fff') + '"></div>' +
         '<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.4))"></div>' +
+        (upset ? '<div style="position:absolute;inset:0;border-radius:20px;box-shadow:inset 0 0 0 4px #e53935;z-index:1;pointer-events:none"></div>' : '') +
+        (dot ? '<div title="One of your models has a play" style="position:absolute;top:14px;right:18px;width:16px;height:16px;border-radius:50%;background:#e8c872;box-shadow:0 0 12px #e8c872;z-index:2"></div>' : '') +
         '<div style="position:relative;height:100%;display:flex;flex-direction:column;padding:12px 24px 12px">' +
-        '<div style="display:flex;justify-content:center;gap:8px;font-size:13px;font-weight:800;letter-spacing:.1em"><span style="padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.4)">' + esc(g.lg) + '</span><span style="padding:4px 12px;border-radius:999px;background:' + (live ? '#c62828' : 'rgba(0,0,0,.4)') + ';text-transform:uppercase">' + esc(g.status) + '</span></div>' +
+        '<div style="display:flex;justify-content:center;gap:8px;font-size:13px;font-weight:800;letter-spacing:.1em;white-space:nowrap"><span style="padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.4)">' + esc(g.lg) + '</span>' +
+        (gotn ? '<span style="padding:4px 12px;border-radius:999px;background:#e8c872;color:#2a1e04">★ GAME OF THE NIGHT</span>' : '') +
+        '<span style="padding:4px 12px;border-radius:999px;background:' + (live || upset ? '#c62828' : 'rgba(0,0,0,.4)') + ';text-transform:uppercase">' + esc((upset ? 'Upset alert · ' : '') + g.status) + '</span></div>' +
         '<div style="flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px">' + side(a, false) + mid + side(b, true) + '</div></div></button>';
     });
     while (cards.length < 6) cards.push('<div class="glass" style="display:flex;align-items:center;justify-content:center;opacity:.6">' + note('No other games right now') + '</div>');
@@ -2002,7 +2081,9 @@
   function liveList() { // your teams' games in progress, plus a just-finished one (shown once)
     var seen = {}, list = S.games.concat(S.mine || []).filter(function (g) { if (!g.followed || seen[g.id]) return false; seen[g.id] = 1; return true; });
     list.forEach(function (g) { if (g.state === 'in') S.wasLive[g.id] = 1; });
-    return list.filter(function (g) { return g.state === 'in' || (g.state === 'post' && S.wasLive[g.id] && (!S.finalShown[g.id] || (S.screen === 'live' && Date.now() - S.finalShown[g.id] < 120000))); });
+    list = list.filter(function (g) { return g.state === 'in' || (g.state === 'post' && S.wasLive[g.id] && (!S.finalShown[g.id] || (S.screen === 'live' && Date.now() - S.finalShown[g.id] < 120000))); });
+    bigGames().forEach(function (g) { if (g.state === 'in' && inCrunch(g) && list.indexOf(g) < 0) list.push(g); }); // a big game takes over only for a close finish
+    return list;
   }
   function inCrunch(g) {
     if (!g || g.state !== 'in') return false;
