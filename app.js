@@ -2943,7 +2943,24 @@
     loadCfpGames(); var G = S.cfpGames || []; if (G.filter(function (g) { return g.round <= 2; }).length < 4) return null;
     var seedOf = {}, field = cfpField() || [];
     G.forEach(function (g) { g.teams.forEach(function (t) { if (t.seed && !t.tbd) seedOf[t.id] = t.seed; }); });
-    if (Object.keys(seedOf).length < 8) field.forEach(function (x) { if (!seedOf[x.id]) seedOf[x.id] = x.seed; }); // no seeds from ESPN: use the committee ranking order
+    if (Object.keys(seedOf).length < 12) { // ESPN didn't send seeds: work them out from the games themselves
+      var cfpR = (S.ranks && S.ranks['college-football'] && /playoff|cfp/i.test(S.ranks['college-football'].title) ? S.ranks['college-football'].teams : []) || [];
+      var rankOf = function (t) { for (var i = 0; i < cfpR.length; i++) if (String(cfpR[i].id) === String(t.id)) return i + 1; return t.rank || 99; };
+      var known = function (g) { return g.teams.filter(function (t) { return !t.tbd && t.id; }); };
+      var byes = [], hosts = [];
+      G.forEach(function (g) {
+        if (g.round === 2) known(g).forEach(function (t) { if (byes.every(function (b) { return b.id !== t.id; })) byes.push(t); });
+        if (g.round === 1 && known(g).length === 2) { var h = g.teams.filter(function (t) { return t.home; })[0] || g.teams.slice().sort(function (a, b) { return rankOf(a) - rankOf(b); })[0]; hosts.push({ h: h, a: g.teams.filter(function (t) { return t !== h; })[0] }); }
+      });
+      // a team that already won its first-round game shows up in a quarterfinal too: only the four with no first-round game had the bye
+      var fr1 = {}; hosts.forEach(function (x) { fr1[x.h.id] = 1; fr1[x.a.id] = 1; });
+      byes = byes.filter(function (t) { return !fr1[t.id]; });
+      if (byes.length === 4 && hosts.length === 4) {
+        seedOf = {};
+        byes.sort(function (a, b) { return rankOf(a) - rankOf(b); }).forEach(function (t, i) { seedOf[t.id] = i + 1; });
+        hosts.sort(function (a, b) { return rankOf(a.h) - rankOf(b.h); }).forEach(function (x, i) { seedOf[x.h.id] = i + 5; seedOf[x.a.id] = 12 - i; }); // the 5 hosts the 12, 6 the 11, 7 the 10, 8 the 9
+      } else field.forEach(function (x) { if (!seedOf[x.id]) seedOf[x.id] = x.seed; });
+    }
     var byId = {}; field.forEach(function (x) { byId[x.id] = x; });
     var teams = {}; G.forEach(function (g) { g.teams.forEach(function (t) { if (!t.tbd && t.id && seedOf[t.id]) teams[seedOf[t.id]] = Object.assign({ seed: seedOf[t.id], rec: (byId[t.id] || {}).rec || t.rec || '', c1: t.c1, logo: t.logo, name: t.loc || t.name, abbr: t.abbr, id: String(t.id), aq: (byId[t.id] || {}).aq }, {}); }); });
     if (Object.keys(teams).length < 12) return null;
@@ -2983,7 +3000,7 @@
     var fg = O && O.fin.g, champ = O && O.fin.win;
     var fin = '<div style="display:flex;flex-direction:column;justify-content:center;gap:10px;min-width:0"><div style="text-align:center;padding:16px 6px;border-radius:16px;background:rgba(255,210,122,.1);border:1px solid rgba(255,210,122,.3)">' +
       '<div style="font-size:40px;line-height:1">🏆</div><div style="font-size:13px;font-weight:900;letter-spacing:.1em;color:#ffd27a;margin-top:8px">' + (champ ? 'NATIONAL<br>CHAMPIONS' : 'NATIONAL<br>CHAMPIONSHIP') + '</div>' +
-      (champ ? '<div style="margin-top:8px">' + rankLogo(champ, 54) + '</div><div class="ellip" style="font-size:16px;font-weight:900;margin-top:4px">' + esc(champ.name) + '</div>' : '<div style="font-size:13px;opacity:.7;margin-top:4px">' + (fg ? when(fg) : 'Jan 19') + '</div>') + '</div>' +
+      (champ ? '<div style="margin-top:8px">' + rankLogo(champ, 54) + '</div><div class="ellip" style="font-size:16px;font-weight:900;margin-top:4px">' + esc(champ.name) + '</div>' : '<div style="font-size:13px;opacity:.7;margin-top:4px">' + (fg ? when(fg) : 'Jan 25') + '</div>') + '</div>' +
       (O && (O.fin.a || O.fin.b) && !champ ? game(O.fin.a, O.fin.b, 'Title game', fg, true) : '') + '</div>';
     var cols = [col(fr(8, 9) + fr(5, 12)), col(qf(1) + qf(4)), semi('left'), fin, semi('right'), col(qf(2) + qf(3)), col(fr(7, 10) + fr(6, 11))];
     var title = O ? (champ ? 'Champions: ' + champ.name : 'College Football Playoff') : 'If the season ended today';
