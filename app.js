@@ -3056,6 +3056,11 @@
     var champ = winner(fg), lastGame = G.reduce(function (m, g) { return g.date > m ? g.date : m; }, 0);
     return { teams: teams, fr: fr, qf: qf, sf: sf, fin: { g: fg, a: sf.left.win, b: sf.right.win, win: champ }, done: champ && Date.now() - lastGame > 4 * 86400000 };
   }
+  // bowl and playoff logos, loaded by the Echo straight from these links (add more as we get them)
+  var BOWL_LOGO = {
+    fiesta: 'https://thumb.wikimedia.org/wikipedia/en/thumb/9/9d/Fiesta_Bowl_Logo.svg/1280px-Fiesta_Bowl_Logo.svg.png'
+  };
+  function bowlLogo(name, h) { var k = (/(rose|sugar|orange|cotton|fiesta|peach)/i.exec(name || '') || [])[1]; k = k && k.toLowerCase(); return k && BOWL_LOGO[k] ? '<img src="' + BOWL_LOGO[k] + '" alt="" style="height:' + h + 'px;max-width:' + (h * 2.4) + 'px;object-fit:contain;margin-right:6px;vertical-align:middle;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))" onerror="this.remove()">' : ''; }
   function bracketLeagues() { var o = cfpOfficial(); if (o) return o.done ? [] : ['cfp']; return rankingsLeagues().indexOf('college-football') >= 0 && cfpField() ? ['cfp'] : []; }
   function bracketBleed(top) {
     var O = cfpOfficial();
@@ -3072,7 +3077,7 @@
         (sc !== '' ? '<span style="font-size:24px;font-weight:900;font-variant-numeric:tabular-nums;min-width:30px;text-align:right">' + esc(String(sc)) + '</span>' : '') + '</div>';
     };
     var when = function (g) { if (!g) return ''; if (g.state === 'in') return '<span style="color:#ff6b6b">● ' + esc(g.status) + '</span>'; if (g.state === 'post') return 'Final'; return esc(g.status); };
-    var lab = function (txt, g) { return '<div class="clamp2" style="font-size:11px;font-weight:800;letter-spacing:.06em;opacity:.6;text-transform:uppercase;line-height:13px;height:26px;display:flex;align-items:flex-end">' + '<span>' + txt + (g ? ' · ' + when(g) : '') + '</span></div>'; };
+    var lab = function (txt, g) { var lg = bowlLogo(txt, 26); return '<div style="font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;line-height:13px;height:26px;display:flex;align-items:flex-end">' + lg + '<span class="clamp2" style="opacity:.6">' + txt + (g ? ' · ' + when(g) : '') + '</span></div>'; };
     var game = function (a, b, label, g, slim) { return '<div style="display:flex;flex-direction:column;gap:5px">' + lab(label, g) + team(a, g, slim) + team(b, g, slim) + '</div>'; };
     var col = function (inner) { return '<div style="display:flex;flex-direction:column;justify-content:space-around;min-width:0">' + inner + '</div>'; };
     var fr = function (hi, lo) { var g = O && O.fr[hi]; return game(s(hi), s(lo), (O ? 'First round' : 'First round · at ' + esc(s(hi).abbr || s(hi).name)), g); };
