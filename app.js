@@ -3058,8 +3058,15 @@
   }
   // bowl and playoff logos, loaded by the Echo straight from these links (add more as we get them)
   var BOWL_LOGO = {
-    fiesta: 'https://thumb.wikimedia.org/wikipedia/en/thumb/9/9d/Fiesta_Bowl_Logo.svg/1280px-Fiesta_Bowl_Logo.svg.png'
+    fiesta: 'https://thumb.wikimedia.org/wikipedia/en/thumb/9/9d/Fiesta_Bowl_Logo.svg/1280px-Fiesta_Bowl_Logo.svg.png',
+    cotton: 'https://upload.wikimedia.org/wikipedia/en/3/3b/Cotton_Bowl_logo.svg',
+    peach: 'https://upload.wikimedia.org/wikipedia/en/3/39/Peach_Bowl_logo.svg',
+    rose: 'https://thumb.wikimedia.org/wikipedia/en/thumb/a/a3/Rose_Bowl_Game_logo.svg/1280px-Rose_Bowl_Game_logo.svg.png',
+    orange: 'https://thumb.wikimedia.org/wikipedia/en/thumb/5/51/Orange_Bowl_logo.svg/1280px-Orange_Bowl_logo.svg.png',
+    sugar: 'https://thumb.wikimedia.org/wikipedia/en/thumb/9/98/Sugar_Bowl_Logo.svg/1280px-Sugar_Bowl_Logo.svg.png'
   };
+  var CFP_LOGO = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/College_Football_Playoff_Logo_%282026_Update%29.svg/250px-College_Football_Playoff_Logo_%282026_Update%29.svg.png';
+  function cfpLogo(h) { return '<img src="' + CFP_LOGO + '" alt="" style="height:' + h + 'px;object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))" onerror="this.remove()">'; }
   function bowlLogo(name, h) { var k = (/(rose|sugar|orange|cotton|fiesta|peach)/i.exec(name || '') || [])[1]; k = k && k.toLowerCase(); return k && BOWL_LOGO[k] ? '<img src="' + BOWL_LOGO[k] + '" alt="" style="height:' + h + 'px;max-width:' + (h * 2.4) + 'px;object-fit:contain;margin-right:6px;vertical-align:middle;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))" onerror="this.remove()">' : ''; }
   function bracketLeagues() { var o = cfpOfficial(); if (o) return o.done ? [] : ['cfp']; return rankingsLeagues().indexOf('college-football') >= 0 && cfpField() ? ['cfp'] : []; }
   function bracketBleed(top) {
@@ -3091,7 +3098,7 @@
     var cols = [col(fr(8, 9) + fr(5, 12)), col(qf(1) + qf(4)), semi('left'), fin, semi('right'), col(qf(2) + qf(3)), col(fr(7, 10) + fr(6, 11))];
     var title = O ? (champ ? 'Champions: ' + champ.name : 'College Football Playoff') : 'If the season ended today';
     return RANK_BG + btag('College Football Playoff · Bracket') + top +
-      '<div style="position:absolute;left:36px;right:36px;top:84px;display:flex;align-items:center;justify-content:space-between"><div class="head" style="font-size:32px">' + esc(title) + '</div><div style="font-size:15px;font-weight:700;opacity:.7">' + (O ? 'Official bracket · seeds 1–4 had a bye' : 'AQ = automatic bid · seeds 1–4 get a bye') + '</div></div>' +
+      '<div style="position:absolute;left:36px;right:36px;top:80px;display:flex;align-items:center;justify-content:space-between"><div style="display:flex;align-items:center;gap:14px">' + cfpLogo(46) + '<div class="head" style="font-size:32px">' + esc(title) + '</div></div><div style="font-size:15px;font-weight:700;opacity:.7">' + (O ? 'Official bracket · seeds 1–4 had a bye' : 'AQ = automatic bid · seeds 1–4 get a bye') + '</div></div>' +
       '<div style="position:absolute;left:24px;right:24px;top:132px;bottom:20px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.72fr) minmax(0,.66fr) minmax(0,.72fr) minmax(0,1fr) minmax(0,1fr);gap:10px">' + cols.join('') + '</div>';
   }
 
