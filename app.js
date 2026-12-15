@@ -1819,6 +1819,7 @@
       '<div class="head" style="position:absolute;left:56px;top:84px;font-size:46px">Today\u2019s ' + list.length + ' biggest games</div>' +
       '<div style="position:absolute;left:56px;right:56px;top:160px;display:flex;flex-direction:column;gap:12px">' + list.map(row).join('') + '</div>';
   }
+  function recSize(r) { var n = String(r || '').length; return n <= 5 ? 72 : n === 6 ? 62 : n === 7 ? 54 : 46; } // hockey's 15-10-4 needs room
   function gameBleed(g, top, takeover) {
     if (!g) return '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">' + note('Game not found') + '</div>';
     var sum = S.sum[g.id] && S.sum[g.id].j; if (!sum && !g.morris) ensureSummary(g);
@@ -1827,7 +1828,7 @@
     var star = g.state === 'post' ? (b.winner ? b : a) : (b.home ? b : a); // the winner (or home team) sets the backdrop
     var bar = function (t) {
       var lose = g.state === 'post' && !t.winner, col = teamBg(t);
-      var right = g.state === 'pre' ? '<div style="font-size:16px;font-weight:800;letter-spacing:.12em;opacity:.7">RECORD</div><div style="font-size:72px;font-weight:900;line-height:1">' + esc(t.rec || '—') + '</div>'
+      var right = g.state === 'pre' ? '<div style="font-size:16px;font-weight:800;letter-spacing:.12em;opacity:.7">RECORD</div><div style="font-size:' + recSize(t.rec) + 'px;font-weight:900;line-height:1;white-space:nowrap;letter-spacing:-.02em">' + esc(t.rec || '—') + '</div>'
         : '<div style="font-size:138px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums">' + esc(t.score) + '</div>';
       var nick = t.full && t.loc ? t.full.replace(t.loc, '').trim() : '', sub = [nick && nick !== t.name ? nick : '', g.state !== 'pre' ? t.rec : ''].filter(Boolean).join(' · ');
       return '<div style="display:flex;align-items:center;height:196px;border-radius:22px;overflow:hidden;background:linear-gradient(90deg,' + col + ',' + col + 'd9);box-shadow:0 12px 30px rgba(0,0,0,.4);' + (lose ? 'opacity:.7;' : '') + '">' +
