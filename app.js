@@ -3009,15 +3009,22 @@
     var live = (S.cfpGames || []).some(function (g) { return g.state === 'in'; }), wait = live ? 60000 : 10 * 60000;
     if (S.cfpAt && Date.now() - S.cfpAt < wait) return; S.cfpAt = Date.now();
     var y = cfpYear();
-    getJSON(ESPN + 'football/college-football/scoreboard?seasontype=3&groups=80&limit=300&dates=' + y + '1201-' + (y + 1) + '0131', 20000, true).then(function (j) {
-      var games = (j.events || []).filter(function (e) { var n = ((e.competitions || [])[0] || {}).notes || []; return /college football playoff|\bcfp\b/i.test((n[0] || {}).headline || '') || /college football playoff/i.test(e.name || ''); }).map(cfpGame);
+    var url = ESPN + 'football/college-football/scoreboard?seasontype=3&limit=300&dates=' + y + '1201-' + (y + 1) + '0131';
+    var cfpOnly = function (j) { return (j.events || []).filter(function (e) { var n = ((((e.competitions || [])[0] || {}).notes || [])[0] || {}).headline || ''; return /college football playoff|\bcfp\b|(rose|sugar|orange|cotton|fiesta|peach) bowl/i.test(n + ' ' + (e.name || '')); }).length; };
+    getJSON(url + '&groups=80', 20000, true).then(function (j) { return cfpOnly(j) >= 4 ? j : getJSON(url, 20000, true); }).then(function (j) { // too few with the FBS filter: ask again without it
+
+      // playoff games, plus the six playoff bowls however ESPN words them (they host every quarterfinal and semifinal now)
+      var games = (j.events || []).filter(function (e) { var n = ((((e.competitions || [])[0] || {}).notes || [])[0] || {}).headline || '', t = n + ' ' + (e.name || '');
+        return /college football playoff|\bcfp\b/i.test(t) || /(rose|sugar|orange|cotton|fiesta|peach) bowl/i.test(t); }).map(cfpGame);
       S.cfpGames = games; if (S.screen === 'scores') render();
     }).catch(function () { S.cfpAt = Date.now() - wait + 120000; });
   }
   function cfpGame(e) {
     var g = parseEvent(e, 'football', 'college-football', 'CFB'), comp = e.competitions[0], note = ((comp.notes || [])[0] || {}).headline || e.name || '';
-    g.round = /championship/i.test(note) && !/semi/i.test(note) ? 4 : /semi/i.test(note) ? 3 : /quarter/i.test(note) ? 2 : 1;
-    g.bowl = (/(rose|sugar|orange|cotton|fiesta|peach) bowl/i.exec(note) || [])[0] || '';
+    var isBowl = /(rose|sugar|orange|cotton|fiesta|peach) bowl/i.test(note + ' ' + (e.name || '')), jan = new Date(e.date);
+    g.round = /championship/i.test(note) && !/semi/i.test(note) ? 4 : /semi/i.test(note) ? 3 : /quarter/i.test(note) ? 2 :
+      isBowl ? (jan.getMonth() === 0 && jan.getDate() >= 5 ? 3 : 2) : 1; // a playoff bowl without the round in its name: by date
+    g.bowl = (/(rose|sugar|orange|cotton|fiesta|peach) bowl/i.exec(note + ' ' + (e.name || '')) || [])[0] || '';
     g.teams.forEach(function (t, i) { var c = comp.competitors.filter(function (x) { return String((x.team || {}).id) === String(t.id); })[0] || {}; t.seed = +(c.seed || (c.curatedRank && c.curatedRank.current <= 12 ? 0 : 0)) || 0; t.tbd = !t.id || /tbd|winner/i.test(t.name); });
     return g;
   }
@@ -3037,6 +3044,8 @@
       // a team that already won its first-round game shows up in a quarterfinal too: only the four with no first-round game had the bye
       var fr1 = {}; hosts.forEach(function (x) { fr1[x.h.id] = 1; fr1[x.a.id] = 1; });
       byes = byes.filter(function (t) { return !fr1[t.id]; });
+      if (byes.length !== 4 && hosts.length === 4 && cfpR.length) // quarterfinal teams not listed yet: the four best-ranked teams without a first-round game had the byes
+        byes = cfpR.filter(function (t) { return !fr1[t.id]; }).slice(0, 4).map(function (t) { return { id: t.id }; });
       if (byes.length === 4 && hosts.length === 4) {
         seedOf = {};
         byes.sort(function (a, b) { return rankOf(a) - rankOf(b); }).forEach(function (t, i) { seedOf[t.id] = i + 1; });
@@ -3045,6 +3054,10 @@
     }
     var byId = {}; field.forEach(function (x) { byId[x.id] = x; });
     var teams = {}; G.forEach(function (g) { g.teams.forEach(function (t) { if (!t.tbd && t.id && seedOf[t.id]) teams[seedOf[t.id]] = Object.assign({ seed: seedOf[t.id], rec: (byId[t.id] || {}).rec || t.rec || '', c1: t.c1, logo: t.logo, name: t.loc || t.name, abbr: t.abbr, id: String(t.id), aq: (byId[t.id] || {}).aq }, {}); }); });
+    if (Object.keys(teams).length < 12) { // a bye team not in any game ESPN listed yet: take it from the rankings
+      var rk = (S.ranks && S.ranks['college-football'] && S.ranks['college-football'].teams) || [];
+      Object.keys(seedOf).forEach(function (id) { var n = seedOf[id]; if (teams[n]) return; var r = rk.filter(function (x) { return String(x.id) === String(id); })[0]; if (r) teams[n] = { seed: n, rec: r.rec || '', c1: r.color, logo: r.logo, name: r.name, abbr: r.abbr, id: String(id), aq: (byId[id] || {}).aq }; });
+    }
     if (Object.keys(teams).length < 12) return null;
     var find = function (round, ids) { return G.filter(function (g) { return g.round === round && g.teams.some(function (t) { return ids.indexOf(String(t.id)) >= 0; }); })[0] || null; };
     var winner = function (g) { if (!g || g.state !== 'post') return null; var w = g.teams.filter(function (t) { return t.winner; })[0]; return w ? teams[seedOf[w.id]] || null : null; };
