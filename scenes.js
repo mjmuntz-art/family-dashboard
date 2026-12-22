@@ -818,6 +818,9 @@
       fall: function () { return ['confetti', 26, ['#d4af37', '#f2d47a', '#ffffff', '#f4f4f6', '#c0c0c8', '#9ea3ad']]; } }),
     // First day of winter: the snowy river valley. Snow falls gently, the sun glows at sunrise, morning mist hangs over the valley,
     // stars come out behind the trees and the full moon glows at night
+    // Birthdays: the candlelit cupcake all day; the flames flicker and rainbow confetti drifts down
+    birthday: { dusk: true, lights: [[502, 230, 22, 'lamp'], [562, 226, 22, 'lamp'], [628, 218, 22, 'lamp'], [687, 231, 22, 'lamp'], [748, 227, 22, 'lamp']],
+      fall: function () { return ['confetti', 30, ['#ff6b9d', '#ffd23f', '#4ecdc4', '#a78bfa', '#ff9f43', '#ffffff']]; } },
     winter: { dusk: true, skyMask: 'scenes/winter-sky.png', snow: [30, 24, 5],
       suns: { morning: [335, 236, 160] }, moon: { night: [823, 110, 70] }, mist: { morning: [262, '#fff4ea'] }, stars: [0, 1350, 10, 250] },
     // Christmas Day: presents opened by the tree. The fire crackles, the tree, garland and wreath twinkle, lanterns and candles glow,
