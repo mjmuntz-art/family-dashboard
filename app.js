@@ -3028,7 +3028,28 @@
     g.teams.forEach(function (t, i) { var c = comp.competitors.filter(function (x) { return String((x.team || {}).id) === String(t.id); })[0] || {}; t.seed = +(c.seed || (c.curatedRank && c.curatedRank.current <= 12 ? 0 : 0)) || 0; t.tbd = !t.id || /tbd|winner/i.test(t.name); });
     return g;
   }
-  function cfpOfficial() { // the official field and its games, once ESPN has them
+  // The official field, typed in after selection day (seed order) so the bracket never depends on how ESPN labels things.
+  // ESPN still supplies the games, times and scores; teams are matched by ESPN id or by school name.
+  var CFP_FIELDS = {
+    2026: [['Georgia', '61', 'UGA', '#BA0C2F', '12-1'], ['Utah', '254', 'UTAH', '#CC0000', '13-0'], ['Notre Dame', '87', 'ND', '#0C2340', '11-1'], ['Wake Forest', '154', 'WAKE', '#9E7E38', '12-1'],
+      ['Texas', '251', 'TEX', '#BF5700', '10-3'], ['Tennessee', '2633', 'TENN', '#FF8200', '10-2'], ['Miami', '2390', 'MIA', '#005030', '11-2'], ['BYU', '252', 'BYU', '#002E5D', '10-2'],
+      ['Indiana', '84', 'IU', '#990000', '11-2'], ['Texas Tech', '2641', 'TTU', '#CC0000', '11-2'], ['Iowa', '2294', 'IOWA', '#FFCD00', '10-2'], ['Boise State', '68', 'BSU', '#0033A0', '11-2']]
+  };
+  function cfpSeedOf(t, FX) { var nm = String(t.loc || t.name || '').toLowerCase().replace(/[^a-z]/g, '');
+    for (var i = 0; i < FX.length; i++) if (String(t.id) === FX[i][1] || nm === FX[i][0].toLowerCase().replace(/[^a-z]/g, '')) return i + 1; return 0; }
+  function cfpOfficial() {
+    var FX = CFP_FIELDS[cfpYear()];
+    if (FX) { loadCfpGames(); return cfpBuild(S.cfpGames || [], FX); }
+    return cfpOfficialEspn();
+  }
+  function cfpBuild(G, FX) {
+    G = G.filter(function (g) { return g.teams.some(function (t) { return !t.tbd && cfpSeedOf(t, FX); }) || g.round >= 3; });
+    var seedOf = {}, teams = {};
+    G.forEach(function (g) { g.teams.forEach(function (t) { var n = !t.tbd && cfpSeedOf(t, FX); if (n) { seedOf[t.id] = n; teams[n] = { seed: n, rec: FX[n - 1][4], c1: t.c1 || FX[n - 1][3], logo: t.logo, name: FX[n - 1][0], abbr: t.abbr || FX[n - 1][2], id: String(t.id) }; } }); });
+    FX.forEach(function (f, i) { var n = i + 1; if (!teams[n]) { teams[n] = { seed: n, rec: f[4], c1: f[3], logo: 'https://a.espncdn.com/i/teamlogos/ncaa/500/' + f[1] + '.png', name: f[0], abbr: f[2], id: f[1] }; seedOf[f[1]] = n; } });
+    return cfpAssemble(G, seedOf, teams);
+  }
+  function cfpOfficialEspn() { // the official field and its games, once ESPN has them
     loadCfpGames(); var G = S.cfpGames || []; if (G.filter(function (g) { return g.round <= 2; }).length < 4) return null;
     var seedOf = {}, field = cfpField() || [];
     G.forEach(function (g) { g.teams.forEach(function (t) { if (t.seed && !t.tbd) seedOf[t.id] = t.seed; }); });
@@ -3059,6 +3080,9 @@
       Object.keys(seedOf).forEach(function (id) { var n = seedOf[id]; if (teams[n]) return; var r = rk.filter(function (x) { return String(x.id) === String(id); })[0]; if (r) teams[n] = { seed: n, rec: r.rec || '', c1: r.color, logo: r.logo, name: r.name, abbr: r.abbr, id: String(id), aq: (byId[id] || {}).aq }; });
     }
     if (Object.keys(teams).length < 12) return null;
+    return cfpAssemble(G, seedOf, teams);
+  }
+  function cfpAssemble(G, seedOf, teams) {
     var find = function (round, ids) { return G.filter(function (g) { return g.round === round && g.teams.some(function (t) { return ids.indexOf(String(t.id)) >= 0; }); })[0] || null; };
     var winner = function (g) { if (!g || g.state !== 'post') return null; var w = g.teams.filter(function (t) { return t.winner; })[0]; return w ? teams[seedOf[w.id]] || null : null; };
     var s = function (n) { return teams[n]; }, fr = {}, qf = {}, sf = {};
