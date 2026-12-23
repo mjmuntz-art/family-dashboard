@@ -1297,7 +1297,7 @@
     return list;
   }
   function pageList(screen) {
-    if (screen === 'scores') { var gp = weekendPreview() ? ['wk'] : []; for (var i = 0; i < Math.max(1, Math.ceil(S.games.length / 6)); i++) gp.push('grid:' + i); return gp.concat(featureGames().map(function (g) { return 'g:' + g.id; }), standingsLeagues().map(function (l) { return 'st:' + l; }), collegePages()); }
+    if (screen === 'scores') { var gp = weekendPreview() ? ['wk'] : []; for (var i = 0; i < Math.max(1, Math.ceil(S.games.length / 6)); i++) gp.push('grid:' + i); return gp.concat(featureGames().map(function (g) { return 'g:' + g.id; }), standingsLeagues().map(function (l) { return 'st:' + l; }), nflPages(), collegePages()); }
     if (screen === 'plays') { var pm = models(); return pm && pm.length ? pm.map(function (m, i) { return 'm:' + i; }) : ['main']; }
     if (screen === 'news') { var nw = newsStories(), np = nw && nw.length ? nw.map(function (s, i) { return 's:' + i; }) : ['empty']; if (S.hist && S.hist.length) np.push('hist'); if (gasOK()) np.push('gas'); return np; }
     if (screen === 'weather') return S.alerts.map(function (a, i) { return 'al:' + i; }).concat(S.wx ? ['now', 'details', 'hours', 'week', 'sky'].concat(window.Astronomy && S.wx.setD ? ['tonight'] : [], ['radar']) : S.alerts.length ? [] : ['empty']);
@@ -1322,6 +1322,7 @@
     if (cp.indexOf('st:') === 0) return t.standings || 15;
     if (cp.indexOf('rk:') === 0) return t.rankings || 18;
     if (cp.indexOf('bk:') === 0) return t.bracket || 20;
+    if (cp.indexOf('nfl:') === 0) return t.bracket || 20;
     if (cp.indexOf('al:') === 0) return t.alert || 15;
     if (S.screen === 'family' && cp !== 'main') return t.board || 20;
     if (S.screen === 'news') return t.story || 10;
@@ -1338,6 +1339,7 @@
 
   // ---- scores
   function scoresBody(p) {
+    if (p.indexOf('nfl:') === 0) return note('NFL playoffs');
     if (p === 'wk') return note('Today\u2019s biggest games');
     if (p.indexOf('grid') === 0) return scoresHTML(+p.split(':')[1] || 0);
     var g = findGame(p.slice(2));
@@ -1748,6 +1750,8 @@
     if (String(p).indexOf('st:') === 0) return standingsBleed(p.slice(3), top);
     if (String(p).indexOf('rk:') === 0) return rankingsBleed(p.slice(3), top);
     if (String(p).indexOf('bk:') === 0) return bracketBleed(top);
+    if (p === 'nfl:pic') return nflPictureBleed(top);
+    if (p === 'nfl:br') return nflBracketBleed(top);
     if (S.screen === 'plays') return playsBleed(p, top);
     if (S.screen === 'news') return p === 'hist' ? histBleed(top) : p === 'gas' ? gasBleed(top) : newsBleed(p, top);
     if (S.screen === 'scores' && p === 'wk') return weekendBleed(top);
@@ -3007,6 +3011,134 @@
     out.forEach(function (x, i) { field[12 - out.length + i] = null; }); // make room at the bottom for auto bids ranked outside the top 12
     field = field.filter(Boolean).concat(out).slice(0, 12);
     return field.map(function (x, i) { return Object.assign({ seed: i + 1, aq: champs.indexOf(x) >= 0, conf: conf(x) }, x); });
+  }
+  // ------------------------------------------------------------ NFL playoffs: the playoff picture in December, the bracket once the field is set
+  var NFL_COL = { ARI: ['#97233F', '#FFB612'], ATL: ['#A71930', '#A5ACAF'], BAL: ['#241773', '#9E7C0C'], BUF: ['#00338D', '#C60C30'], CAR: ['#0085CA', '#BFC0BF'], CHI: ['#0B162A', '#C83803'],
+    CIN: ['#FB4F14', '#000000'], CLE: ['#311D00', '#FF3C00'], DAL: ['#003594', '#869397'], DEN: ['#FB4F14', '#002244'], DET: ['#0076B6', '#B0B7BC'], GB: ['#203731', '#FFB612'],
+    HOU: ['#03202F', '#A71930'], IND: ['#002C5F', '#A2AAAD'], JAX: ['#006778', '#D7A22A'], KC: ['#E31837', '#FFB81C'], LV: ['#000000', '#A5ACAF'], LAC: ['#0080C6', '#FFC20E'],
+    LAR: ['#003594', '#FFA300'], MIA: ['#008E97', '#FC4C02'], MIN: ['#4F2683', '#FFC62F'], NE: ['#002244', '#C60C30'], NO: ['#101820', '#D3BC8D'], NYG: ['#0B2265', '#A71930'],
+    NYJ: ['#125740', '#FFFFFF'], PHI: ['#004C54', '#A5ACAF'], PIT: ['#101820', '#FFB612'], SF: ['#AA0000', '#B3995D'], SEA: ['#002244', '#69BE28'], TB: ['#D50A0A', '#A5ACAF'],
+    TEN: ['#0C2340', '#4B92DB'], WSH: ['#5A1414', '#FFB612'], WAS: ['#5A1414', '#FFB612'] };
+  function nflCol(r) { return NFL_COL[String(r.abbr || '').toUpperCase()] || ['#33384a', '#8a90a0']; }
+  function nflConfs() { // {AFC: [rows by seed], NFC: [...]} from the standings
+    var g = S.standings.nfl || [], out = { AFC: [], NFC: [] };
+    g.forEach(function (x) { var c = /afc|american/i.test(x.parent + ' ' + x.name) ? 'AFC' : /nfc|national/i.test(x.parent + ' ' + x.name) ? 'NFC' : null; if (c) out[c] = out[c].concat(x.entries); });
+    ['AFC', 'NFC'].forEach(function (c) { out[c] = out[c].filter(function (r) { return r.seed; }).sort(function (a, b) { return a.seed - b.seed; }); });
+    return out;
+  }
+  function nflSeasonDone(cf) { var all = cf.AFC.concat(cf.NFC); return all.length >= 28 && all.every(function (r) { return +r.gp >= 17; }); }
+  function nflPages() {
+    if (!C.teams.some(function (t) { return t.league === 'nfl'; })) return [];
+    var n = new Date(now()), m = n.getMonth(), d = n.getDate();
+    var season = m === 11 || m === 0 || (m === 1 && d <= 16); if (!season) return [];
+    if (!S.standings.nfl || Date.now() - (S.standAt.nfl || 0) > 3600000) loadStandings('nfl');
+    var cf = nflConfs(); if (cf.AFC.length < 7 || cf.NFC.length < 7) return [];
+    if (!nflSeasonDone(cf)) return m === 11 || (m === 0 && d <= 12) ? ['nfl:pic'] : [];
+    loadNflPost();
+    var sb = (S.nflPost || []).filter(function (g) { return g.round === 5; })[0];
+    return sb && sb.state === 'post' && Date.now() - sb.date > 2 * 86400000 ? [] : ['nfl:br'];
+  }
+  function loadNflPost() { // playoff games: week 1 Wild Card, 2 Divisional, 3 conference title games, 5 Super Bowl
+    if (window.__NFLPOST) { S.nflPost = window.__NFLPOST.map(function (x) { x.date = new Date(x.date); return x; }); return; }
+    var live = (S.nflPost || []).some(function (g) { return g.state === 'in'; });
+    if (S.nflPostAt && Date.now() - S.nflPostAt < (live ? 60000 : 5 * 60000)) return;
+    S.nflPostAt = Date.now();
+    Promise.all([1, 2, 3, 5].map(function (w) {
+      return getJSON(ESPN + 'football/nfl/scoreboard?seasontype=3&week=' + w, 15000, true).then(function (j) {
+        return (j.events || []).map(function (e) { var g = parseEvent(e, 'football', 'nfl', 'NFL'); g.round = w; return g; });
+      }).catch(function () { return []; });
+    })).then(function (r) { var all = [].concat.apply([], r); if (all.length || !S.nflPost) S.nflPost = all; if (S.screen === 'scores') render(); });
+  }
+  function nflLogo(r, px) {
+    var c = nflCol(r);
+    return '<div style="width:' + px + 'px;height:' + px + 'px;border-radius:50%;flex:none;background:#fff;box-shadow:0 0 0 ' + Math.max(2, px / 22 | 0) + 'px ' + c[1] + ',0 6px 16px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;overflow:hidden">' +
+      (r.logo ? '<img src="' + esc(r.logo) + '" alt="" style="width:86%;height:86%;object-fit:contain" onerror="this.outerHTML=\'<b style=&quot;font-size:' + (px / 3.4 | 0) + 'px;color:#111&quot;>' + esc(r.abbr) + '</b>\'">' : '<b style="font-size:' + (px / 3.4 | 0) + 'px;color:#111">' + esc(r.abbr) + '</b>') + '</div>';
+  }
+  function nflFill(r) { var c = nflCol(r); return 'background:linear-gradient(100deg,' + c[0] + ' 0%,' + c[0] + ' 55%,color-mix(in srgb,' + c[0] + ' 70%,#000) 100%);box-shadow:inset 0 0 0 2px color-mix(in srgb,' + c[1] + ' 75%,transparent);'; }
+  var NFL_BG = '<div style="position:absolute;inset:0;background:radial-gradient(1100px 700px at 0% 0%,rgba(20,50,30,.9),transparent 60%),radial-gradient(900px 600px at 100% 100%,rgba(150,120,40,.35),transparent 60%),#0b0f0c"></div>';
+  function nflRec(r) { return r.w + '-' + r.l + (r.t && r.t !== '0' ? '-' + r.t : ''); }
+  function nflPictureBleed(top) {
+    var cf = nflConfs(), gpMax = 0; cf.AFC.concat(cf.NFC).forEach(function (r) { gpMax = Math.max(gpMax, +r.gp || 0); });
+    var wl = function (r) { return (+r.w || 0) - (+r.l || 0); };
+    var tag = function (r) {
+      var c = String(r.clinch || '').toLowerCase();
+      if (c === '*') return ['#1 SEED', 'background:#e8c872;color:#2a1e04'];
+      if (c === 'z') return ['DIVISION', 'background:#fff;color:#111'];
+      if (c === 'x' || c === 'y') return ['CLINCHED', 'background:#e8c872;color:#2a1e04'];
+      return ['IN', 'background:rgba(0,0,0,.35);color:#fff'];
+    };
+    var row = function (r) {
+      var me = isMine(r, 'nfl'), t = tag(r);
+      return '<div style="height:60px;border-radius:14px;display:flex;align-items:center;gap:14px;padding:0 14px 0 10px;' + nflFill(r) + (me ? 'outline:3px solid #e8c872;outline-offset:3px;' : '') + '">' +
+        '<span style="width:28px;font-size:28px;font-weight:900;text-align:center;text-shadow:0 2px 6px rgba(0,0,0,.4)">' + r.seed + '</span>' + nflLogo(r, 44) +
+        '<span class="ellip" style="flex:1;min-width:0;font-size:25px;font-weight:900;text-shadow:0 2px 8px rgba(0,0,0,.4)">' + esc(r.name) + '</span>' +
+        '<span style="font-size:21px;font-weight:800;text-shadow:0 2px 6px rgba(0,0,0,.4)">' + esc(nflRec(r)) + '</span>' +
+        '<span style="width:98px;text-align:center;font-size:12px;font-weight:900;letter-spacing:.1em;padding:5px 0;border-radius:999px;' + t[1] + '">' + t[0] + '</span></div>';
+    };
+    var hunt = function (r, seven) {
+      var c = nflCol(r), me = isMine(r, 'nfl'), back = (wl(seven) - wl(r)) / 2, out = String(r.clinch || '').toLowerCase() === 'e';
+      return '<div style="height:44px;border-radius:12px;display:flex;align-items:center;gap:12px;padding:0 14px 0 10px;background:linear-gradient(100deg,' + c[0] + '66,' + c[0] + '22);box-shadow:inset 0 0 0 2px color-mix(in srgb,' + c[1] + ' 55%,transparent);' + (me ? 'outline:3px solid #e8c872;outline-offset:3px;' : '') + (out ? 'opacity:.5;' : '') + '">' + nflLogo(r, 30) +
+        '<span style="flex:1;font-size:19px;font-weight:800">' + esc(r.name + ' ' + nflRec(r)) + '</span><span style="font-size:14px;font-weight:700;opacity:.75">' + (out ? 'Eliminated' : back <= 0 ? 'Tiebreaker' : (back % 1 ? back.toFixed(1) : back) + (back === 1 ? ' game back' : ' back')) + '</span></div>';
+    };
+    var col = function (name, dot, rows, side) {
+      var seven = rows[6], chase = rows.slice(7).filter(function (r) { return String(r.clinch || '').toLowerCase() !== 'e' || isMine(r, 'nfl'); });
+      var mine = rows.slice(7).filter(function (r) { return isMine(r, 'nfl'); }), pick = chase.slice(0, 2);
+      mine.forEach(function (r) { if (pick.indexOf(r) < 0) pick[1] = r; }); // your team always shows in the hunt list
+      return '<div style="position:absolute;top:138px;bottom:28px;' + side + ':36px;width:590px;display:flex;flex-direction:column;gap:7px"><div style="display:flex;align-items:center;gap:10px;font-size:20px;font-weight:900;letter-spacing:.14em"><i style="width:12px;height:12px;border-radius:50%;background:' + dot + '"></i>' + name + '</div>' +
+        rows.slice(0, 7).map(row).join('') +
+        (pick.length ? '<div style="display:flex;align-items:center;gap:10px;font-size:12px;font-weight:900;letter-spacing:.16em;opacity:.6;margin:2px 4px"><span style="flex:1;height:1px;background:rgba(255,255,255,.35)"></span>IN THE HUNT<span style="flex:1;height:1px;background:rgba(255,255,255,.35)"></span></div>' + pick.filter(Boolean).map(function (r) { return hunt(r, seven); }).join('') : '') + '</div>';
+    };
+    var left = 17 - gpMax;
+    return NFL_BG + btag('NFL · Playoff picture') + top +
+      '<div class="head" style="position:absolute;left:36px;top:80px;font-size:38px">If the season ended today</div>' +
+      '<div style="position:absolute;right:36px;top:92px;font-size:16px;font-weight:700;opacity:.65">' + (left > 0 ? 'Week ' + (gpMax + 1) + ' · ' + left + (left === 1 ? ' game' : ' games') + ' left' : 'Final week') + '</div>' +
+      col('AFC', '#d50a0a', cf.AFC, 'left') + col('NFC', '#4f8fe0', cf.NFC, 'right');
+  }
+  function nflBracketBleed(top) {
+    loadNflPost();
+    var cf = nflConfs(), G = S.nflPost || [];
+    var gameOf = function (round, a, b) { return G.filter(function (g) { return g.round === round && g.teams.some(function (t) { return String(t.id) === String(a.id); }) && (!b || g.teams.some(function (t) { return String(t.id) === String(b.id); })); })[0]; };
+    var winnerOf = function (g) { if (!g || g.state !== 'post') return null; var w = g.teams.filter(function (t) { return t.winner; })[0]; return w ? String(w.id) : null; };
+    var side = function (rows) { // seeds, wild card games, divisional pairs, title game
+      var s = function (n) { return rows[n - 1]; };
+      var wc = [[2, 7], [3, 6], [4, 5]].map(function (p) { var g = gameOf(1, s(p[0]), s(p[1])); return { a: s(p[0]), b: s(p[1]), g: g, w: winnerOf(g) }; });
+      var won = wc.filter(function (x) { return x.w; }).map(function (x) { return String(x.w) === String(x.a.id) ? x.a : x.b; }).sort(function (a, b) { return a.seed - b.seed; });
+      var dv = [{ a: s(1), b: wc.every(function (x) { return x.w; }) ? won[2] : null }, { a: won.length === 3 ? won[0] : null, b: won.length === 3 ? won[1] : null }];
+      dv.forEach(function (x) { x.g = x.a && x.b ? gameOf(2, x.a, x.b) : null; x.w = winnerOf(x.g); });
+      var fin = dv.filter(function (x) { return x.w; }).map(function (x) { return String(x.w) === String(x.a.id) ? x.a : x.b; }).sort(function (a, b) { return a.seed - b.seed; });
+      var cc = { a: fin.length === 2 ? fin[0] : null, b: fin.length === 2 ? fin[1] : null }; cc.g = cc.a && cc.b ? gameOf(3, cc.a, cc.b) : null; cc.w = winnerOf(cc.g);
+      return { wc: wc, dv: dv, cc: cc, champ: cc.w ? (String(cc.w) === String(cc.a.id) ? cc.a : cc.b) : null };
+    };
+    var A = side(cf.AFC), N = side(cf.NFC);
+    var line = function (r, x) {
+      if (!r) return '<div style="height:52px;display:flex;align-items:center;padding:0 14px;font-weight:800;opacity:.55">TBD</div>';
+      var g = x.g, t = g && g.teams.filter(function (q) { return String(q.id) === String(r.id); })[0], lose = x.w && String(x.w) !== String(r.id);
+      var right = g && g.state !== 'pre' ? (t ? t.score : '') : '';
+      return '<div style="height:52px;display:flex;align-items:center;gap:9px;padding:0 12px 0 8px;' + nflFill(r) + (lose ? 'filter:grayscale(.85) brightness(.55);' : '') + '">' +
+        '<span style="font-size:13px;font-weight:900;opacity:.85;width:12px">' + r.seed + '</span>' + nflLogo(r, 34) + '<span style="font-size:20px;font-weight:900;text-shadow:0 1px 6px rgba(0,0,0,.4)">' + esc(r.abbr) + '</span>' +
+        '<span style="margin-left:auto;font-size:22px;font-weight:900;font-variant-numeric:tabular-nums">' + esc(right) + '</span></div>';
+    };
+    var box = function (x) {
+      if (!x.a && !x.b) return '<div style="border-radius:14px;overflow:hidden;background:rgba(255,255,255,.06);border:1px dashed rgba(255,255,255,.25)">' + line(null, x) + '<div style="border-top:1px dashed rgba(255,255,255,.2)">' + line(null, x) + '</div></div>';
+      var mine = (x.a && isMine(x.a, 'nfl')) || (x.b && isMine(x.b, 'nfl')), g = x.g;
+      var when = g && g.state === 'pre' ? DOW[g.date.getDay()] + ' ' + hm(g.date) : g && g.state === 'in' ? 'LIVE · ' + g.status : '';
+      return '<div style="display:flex;flex-direction:column;gap:4px">' + (when ? '<div style="font-size:12px;font-weight:900;letter-spacing:.08em;text-align:center;opacity:.8;' + (g.state === 'in' ? 'color:#ff6b6b' : '') + '">' + esc(when) + '</div>' : '') +
+        '<div style="border-radius:14px;overflow:hidden;box-shadow:0 8px 20px rgba(0,0,0,.4);' + (mine ? 'outline:3px solid #e8c872;outline-offset:3px;' : '') + '">' + line(x.a, x) + '<div style="height:3px"></div>' + line(x.b, x) + '</div></div>';
+    };
+    var c = function (inner, mid) { return '<div style="display:flex;flex-direction:column;justify-content:' + (mid ? 'center' : 'space-around') + ';gap:14px;min-width:0">' + inner + '</div>'; };
+    var sbG = G.filter(function (g) { return g.round === 5; })[0], champ = sbG && winnerOf(sbG);
+    var sbTeams = sbG && sbG.state !== 'pre' ? sbG.teams.map(function (t) { return esc(t.abbr) + ' ' + esc(t.score); }).join(' · ') : '';
+    var sb = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border-radius:18px;padding:18px 10px;text-align:center;background:linear-gradient(160deg,rgba(232,200,114,.3),rgba(0,0,0,.45));border:1px solid rgba(232,200,114,.5)">' +
+      '<div style="font-size:58px;line-height:1">🏆</div><b style="font-size:22px">Super Bowl</b>' +
+      (champ ? '<span style="font-size:17px;font-weight:900;color:#e8c872">' + esc((sbG.teams.filter(function (t) { return String(t.id) === champ; })[0] || {}).name || '') + ' win</span>' : '') +
+      '<span style="font-size:14px;font-weight:700;opacity:.85">' + (sbTeams || (sbG ? DOW[sbG.date.getDay()] + ', ' + MON[sbG.date.getMonth()] + ' ' + sbG.date.getDate() : 'February')) + '</span></div>';
+    var GRID = 'display:grid;grid-template-columns:1.1fr 1.05fr 1fr 1.05fr 1fr 1.05fr 1.1fr;gap:12px';
+    var labs = ['AFC Wild Card', 'Divisional', 'AFC Championship', '', 'NFC Championship', 'Divisional', 'NFC Wild Card'];
+    return NFL_BG + btag('NFL · Playoff bracket') + top +
+      '<div class="head" style="position:absolute;left:36px;top:80px;font-size:38px">NFL Playoffs</div>' +
+      '<div style="position:absolute;left:20px;right:20px;top:138px;' + GRID + '">' + labs.map(function (l) { return '<div style="text-align:center;font-size:11px;font-weight:900;letter-spacing:.12em;opacity:.6;text-transform:uppercase">' + l + '</div>'; }).join('') + '</div>' +
+      '<div style="position:absolute;left:20px;right:20px;top:160px;bottom:30px;' + GRID + '">' +
+      c(A.wc.map(box).join('')) + c(A.dv.map(box).join('')) + c(box(A.cc), true) + c(sb, true) + c(box(N.cc), true) + c(N.dv.map(box).join('')) + c(N.wc.map(box).join('')) + '</div>';
   }
   function collegePages() { // CFP rankings, then the bracket, then the basketball poll
     var out = [], rl = rankingsLeagues(), bk = bracketLeagues().length; rl.forEach(function (l) { out.push('rk:' + l); if (l === 'college-football' && bk) out.push('bk:cfp'); });
