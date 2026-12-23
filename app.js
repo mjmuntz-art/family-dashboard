@@ -3152,14 +3152,20 @@
     var m = new Date(now()).getMonth(); if (m !== 11 && m !== 0) return; // December and January only
     var live = (S.cfpGames || []).some(function (g) { return g.state === 'in'; }), wait = live ? 60000 : 10 * 60000;
     if (S.cfpAt && Date.now() - S.cfpAt < wait) return; S.cfpAt = Date.now();
-    var y = cfpYear();
-    var url = ESPN + 'football/college-football/scoreboard?seasontype=3&limit=300&dates=' + y + '1201-' + (y + 1) + '0131';
-    var cfpOnly = function (j) { return (j.events || []).filter(function (e) { var n = ((((e.competitions || [])[0] || {}).notes || [])[0] || {}).headline || ''; return /college football playoff|\bcfp\b|(rose|sugar|orange|cotton|fiesta|peach) bowl/i.test(n + ' ' + (e.name || '')); }).length; };
-    getJSON(url + '&groups=80', 20000, true).then(function (j) { return cfpOnly(j) >= 4 ? j : getJSON(url, 20000, true); }).then(function (j) { // too few with the FBS filter: ask again without it
-
+    var y = cfpYear(), d8 = function (m, d) { var yy = m === 12 ? y : y + 1; return '' + yy + (m < 10 ? '0' : '') + m + (d < 10 ? '0' : '') + d; };
+    // a few days at a time, the same kind of request the scoreboard's bowl games use: first round, quarterfinals, semifinals, title game
+    var spans = [[12, 15, 12, 22], [12, 26, 1, 3], [1, 6, 1, 13], [1, 17, 1, 28]];
+    Promise.all(spans.map(function (sp) {
+      return getJSON(ESPN + 'football/college-football/scoreboard?groups=80&limit=100&dates=' + d8(sp[0], sp[1]) + '-' + d8(sp[2], sp[3]), 15000, true).then(function (j) { return j.events || []; }).catch(function () { return null; });
+    })).then(function (r) {
+      if (r.every(function (x) { return x === null; })) throw new Error('no answer');
+      var seen = {}, evs = [].concat.apply([], r.map(function (x) { return x || []; })).filter(function (e) { if (seen[e.id]) return false; seen[e.id] = 1; return true; });
       // playoff games, plus the six playoff bowls however ESPN words them (they host every quarterfinal and semifinal now)
-      var games = (j.events || []).filter(function (e) { var n = ((((e.competitions || [])[0] || {}).notes || [])[0] || {}).headline || '', t = n + ' ' + (e.name || '');
-        return /college football playoff|\bcfp\b/i.test(t) || /(rose|sugar|orange|cotton|fiesta|peach) bowl/i.test(t); }).map(cfpGame);
+      var games = evs.filter(function (e) { var n = ((((e.competitions || [])[0] || {}).notes || [])[0] || {}).headline || '', t = n + ' ' + (e.name || '');
+        return /college football playoff|\bcfp\b|national championship/i.test(t) || /(rose|sugar|orange|cotton|fiesta|peach) bowl/i.test(t); }).map(cfpGame);
+      // games between two playoff teams count too, whatever the note says (the field is typed in)
+      var FX = CFP_FIELDS[y];
+      if (FX) evs.forEach(function (e) { if (games.some(function (g) { return g.id === e.id; })) return; var g = cfpGame(e); if (g.teams.filter(function (t) { return cfpSeedOf(t, FX); }).length === 2) games.push(g); });
       S.cfpGames = games; if (S.screen === 'scores') render();
     }).catch(function () { S.cfpAt = Date.now() - wait + 120000; });
   }
