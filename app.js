@@ -2932,7 +2932,19 @@
   var RANK_BG = '<div style="position:absolute;inset:0;background:radial-gradient(ellipse at 15% -10%,rgba(90,110,170,.35),transparent 60%),linear-gradient(180deg,rgba(8,10,18,.84),rgba(8,10,18,.95))"></div>';
   function rankingsBleed(lg, top) {
     var r = S.ranks && S.ranks[lg]; if (!r || !r.teams.length) return emptyBleed('Loading rankings…');
-    var T = r.teams, cfp = /playoff|cfp/i.test(r.title);
+    var T = r.teams, cfp = /playoff|cfp/i.test(r.title), fieldOn = false;
+    if (lg === 'college-football') { // once the playoff field is set, the 12 big cards are the field by seed, not the committee's top 12
+      var FX = CFP_FIELDS[cfpYear()], mo = new Date(now()).getMonth();
+      if (FX && (mo === 11 || mo === 0)) {
+        var norm = function (v) { return String(v || '').toLowerCase().replace(/[^a-z]/g, ''); }, used = {};
+        var fld = FX.map(function (f, i) {
+          var m = T.filter(function (x) { return String(x.id) === f[1] || norm(x.name) === norm(f[0]); })[0];
+          if (m) used[m.id] = 1;
+          return Object.assign({}, m || { id: f[1], name: f[0], abbr: f[2], color: f[3], rec: f[4], logo: 'https://a.espncdn.com/i/teamlogos/ncaa/500/' + f[1] + '.png' }, { rank: i + 1, prev: i + 1 });
+        });
+        T = fld.concat(T.filter(function (x) { return !used[x.id]; }).slice(0, 13)); fieldOn = true;
+      }
+    }
     if (lg === 'college-football') { // B: the top 12 as team-colored cards, 13–25 as a logo strip
       var big = function (x) {
         var me = rankMine(lg, x), col = rankCol(x);
@@ -2946,7 +2958,7 @@
         return '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:12px;min-width:0;box-shadow:inset 0 4px 0 ' + rankCol(x) + ';background:rgba(255,255,255,' + (me ? '.14);outline:2px solid var(--accent)' : '.05)') + '">' +
           '<span style="font-size:20px;font-weight:900">' + x.rank + '</span>' + rankLogo(x, 40) + '<span class="ellip" style="max-width:94%;font-size:13px;font-weight:800">' + esc(x.abbr || x.name) + '</span></div>';
       };
-      return RANK_BG + btag('Rankings · College Football') + top + rankHead(lg, r, cfp ? 'College Football Playoff Rankings' : r.title) +
+      return RANK_BG + btag('Rankings · College Football') + top + rankHead(lg, r, fieldOn ? 'Playoff field · by seed' : cfp ? 'College Football Playoff Rankings' : r.title) +
         '<div style="position:absolute;left:36px;right:36px;top:138px;bottom:178px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:10px">' + T.slice(0, 12).map(big).join('') + '</div>' +
         '<div style="position:absolute;left:36px;right:36px;bottom:28px;height:136px;display:grid;grid-template-columns:repeat(' + Math.max(1, T.length - 12) + ',minmax(0,1fr));gap:8px">' + T.slice(12).map(chip).join('') + '</div>';
     }
