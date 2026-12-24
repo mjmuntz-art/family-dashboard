@@ -2068,7 +2068,7 @@
     S.games.concat(S.mine || []).filter(function (g) { if (seen[g.id] || !(g.followed || g.morris) || g.state === 'post' || !sameDay(g.date, n)) return false; seen[g.id] = 1; return true; }).slice(0, 2).forEach(function (g) {
       var sum = S.sum[g.id] && S.sum[g.id].j; rows.push(['🏟️', g.lg + (g.state === 'in' ? ' · Live' : ' · ' + hm(g.date)) + (sum && sum.tv ? ' · ' + sum.tv : ''), g.teams[0].name + (g.teams[1].home ? ' at ' : ' vs ') + g.teams[1].name]);
     });
-    var sn = santaNow(); if (sn) rows.unshift(['🎅', santaWhere(sn).replace(/^Santa is /, 'Santa: '), santaWhen(sn)]);
+    var sn = santaNow(); if (sn) rows.unshift(['🎅', santaWhere(sn).replace(/^Santa is /, 'Santa: '), santaWhen(sn).replace(/^Reaches .+? (around|by) /, 'Here $1 ').replace(/ · .*$/, '')]); // short enough for the briefing row: "Here around midnight"
     var cd = countdownItems()[0]; if (cd) rows.push([cd.emoji, cd.n === 0 ? 'Today!' : cd.n + ' day' + (cd.n === 1 ? '' : 's') + ' to go', cd.name]);
     var ahead = rows.length ? rows.slice(0, 4).map(function (r) { return '<div style="display:flex;gap:14px;align-items:center"><span style="font-size:34px;width:44px;text-align:center;flex-shrink:0">' + r[0] + '</span><div style="min-width:0"><div style="font-size:14px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.7">' + esc(r[1]) + '</div><div class="ellip" style="font-size:22px;font-weight:700">' + esc(r[2]) + '</div></div></div>'; }).join('')
       : '<div style="opacity:.75;font-size:19px">No games or plans tonight</div>';
