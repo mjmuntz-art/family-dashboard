@@ -703,9 +703,12 @@
   // Painted photo backgrounds: one image per time of day (scenes/<month>-<time>.jpg), with animated effects on top
   // lights: x, y, size, kind (lamp flickers, window glows softly); smoke: chimney top; stars: sky box for twinkles at night;
   // sparkle: snow box for glints in daylight. Coordinates are on the 1280×800 screen.
-  var PHOTO = { january: { snow: [46, 24, 7],
-    lights: [[148, 515, 74, 'lamp'], [410, 522, 24, 'lamp'], [612, 516, 20, 'lamp'], [966, 440, 52, 'window'], [966, 398, 14, 'window'], [1042, 438, 18, 'window']],
-    smoke: [1021, 336], stars: [560, 1180, 20, 205], sparkle: [220, 1180, 560, 770], skyMask: 'scenes/january-sky.png' },
+  var PHOTO = { january: { dusk: true, // Deep Arctic: open tundra under a big sky. Blowing snow drifts low over the ground, the low sun glows, the aurora ripples after dark
+    snow: [30, 26, 6], skyMask: 'scenes/january-sky.png', stars: [0, 1350, 10, 380], starTimes: ['dusk', 'night'],
+    suns: { morning: [10, 445, 170], evening: [935, 449, 120] },
+    mist: { morning: [478, '#ffe6ee'], midday: [478, '#ffffff'], afternoon: [478, '#ffffff'], evening: [478, '#fff0dc'] },
+    glints: { morning: [0, 1350, 520, 790], midday: [0, 1350, 520, 790], afternoon: [0, 1350, 520, 790], evening: [0, 1350, 520, 790] },
+    waves: [{ mask: 'scenes/january-aurora.png', box: [60, 0, 1300, 500], freq: [0.003, 0.011], swing: 0.35, scale: 18, dur: 16, seed: 7, when: ['dusk', 'night'] }] },
     // February (rebuilt): snowy farm with a red barn. Hearts fall until Valentine's Day, petals after; light snow; the lantern flickers,
     // the barn windows glow, the wreath lights twinkle at dusk, string lights in the branches at dusk
     february: { dusk: true, skyMask: 'scenes/february-sky.png', snow: [14, 6, 0],
