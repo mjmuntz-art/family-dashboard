@@ -11,7 +11,7 @@
 
   var MONTHS = {
     1: L({ id: 'january', title: 'Hello, January', fonts: ['Playfair Display:wght@700', 'Poppins:wght@400;500;600;700;800;900'], head: "'Playfair Display', Georgia, serif", body: "'Poppins', system-ui, sans-serif",
-      panel: panel('24,30,58'), edge: 'rgba(255,220,200,0.28)', accent: '#ffcfb0', ink: '#2a1408', muted: '#e2e6f2', r: 24, r2: 14 }),
+      panel: panel('10,26,58'), edge: 'rgba(170,215,255,0.30)', accent: '#9fd4ff', ink: '#06202e', muted: '#dbe7f7', r: 24, r2: 14 }),
     2: L({ id: 'february', title: 'Hello, February', fonts: ['Cormorant Garamond:wght@700', 'Karla:wght@400;600;700'], head: "'Cormorant Garamond', Georgia, serif", body: "'Karla', system-ui, sans-serif", titleSize: 38, h2: 38,
       panel: panel('24,22,56'), edge: 'rgba(230,210,255,0.30)', accent: '#f2b8cf', ink: '#2a0a1c', muted: '#e4e2f2', r: 20, r2: 12 }),
     3: L({ id: 'march', title: 'Hello, March', fonts: ['Bitter:wght@700', 'Oswald:wght@400;500;600;700'], head: "'Bitter', Georgia, serif", body: "'Oswald', system-ui, sans-serif",
