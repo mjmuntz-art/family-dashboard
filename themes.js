@@ -93,10 +93,27 @@
   var SCHOOL_DAYS = {
     '2026-12-22': ['Last Day of the Semester', 'Winter break starts tomorrow'],
     '2027-01-05': ['Back to School', 'Teacher institute day'],
-    '2027-01-06': ['Second Semester Starts', 'Welcome back']
+    '2027-01-06': ['Teacher Institute Day', 'Students are back tomorrow'],
+    '2027-01-07': ['Second Semester Starts', 'Welcome back'],
+    '2027-01-18': ['', 'No school today'],            // MLK Day keeps its holiday title
+    '2027-02-15': ['', 'No school today'],            // Presidents' Day keeps its holiday title
+    '2027-03-01': ['Casimir Pulaski Day', 'No school today'],
+    '2027-03-26': ['Spring Break Starts', 'No school through April 4'],
+    '2027-03-27': ['Spring Break', 'Back to school Monday, April 5'], '2027-03-28': ['Spring Break', 'Back to school Monday, April 5'],
+    '2027-03-29': ['Spring Break', 'Back to school Monday, April 5'], '2027-03-30': ['Spring Break', 'Back to school Monday, April 5'],
+    '2027-03-31': ['Spring Break', 'Back to school Monday, April 5'], '2027-04-01': ['Spring Break', 'Back to school Monday, April 5'],
+    '2027-04-02': ['Spring Break', 'Back to school Monday, April 5'], '2027-04-03': ['Spring Break', 'Back to school Monday, April 5'],
+    '2027-04-04': ['Last Day of Spring Break', 'Back to school tomorrow'],
+    '2027-04-05': ['Back to School', 'Classes resume after spring break'],
+    '2027-05-16': ['Graduation Day', 'Class of 2027'],
+    '2027-05-21': ['Semester Exams', 'Exam day 1 of 3'],
+    '2027-05-24': ['Semester Exams', 'Exam day 2 of 3'],
+    '2027-05-25': ['Semester Exams', 'Last exam day'],
+    '2027-05-26': ['Teacher Institute Day', 'No students today']
   };
   // upcoming school days plus one-off family events (shown in the countdowns, no theme change)
-  window.SCHOOL_COUNTDOWNS = [['2027-01-16', 'Weston\u2019s birthday party', '🎈'], ['2026-12-22', 'Last day of the semester', '❄️'], ['2027-01-05', 'Back to school', '🍎'], ['2027-01-06', 'Second semester starts', '🎒']];
+  window.SCHOOL_COUNTDOWNS = [['2027-01-16', 'Weston\u2019s birthday party', '🎈'], ['2026-12-22', 'Last day of the semester', '❄️'], ['2027-01-07', 'Second semester starts', '🎒'],
+    ['2027-03-01', 'Pulaski Day \u00b7 no school', '🏫'], ['2027-03-26', 'Spring break', '🌴'], ['2027-05-16', 'Graduation', '🎓'], ['2027-05-21', 'Semester exams', '📝']];
   var COUNTDOWN = ['newyear', 'valentines', 'stpatricks', 'easter', 'mothers', 'memorial', 'fathers', 'july4', 'labor', 'halloween', 'veterans', 'thanksgiving', 'christmas'];
 
   function d(y, m, day) { return new Date(y, m - 1, day); }
@@ -167,8 +184,8 @@
     if (hit && hit.id === 'christmas' && now.getDate() === 24) th.title = 'Merry Christmas Eve';
     if (hit && hit.id === 'christmas' && now.getDate() === 25) th.id = 'christmasday'; // Christmas morning has its own pictures (same look and fonts)
     // school days that get their own greeting (the month's scene stays until there's an event-day picture)
-    var sk = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2), sd = !hit && SCHOOL_DAYS[sk];
-    if (sd) th.title = sd[0];
+    var sk = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2), sd = SCHOOL_DAYS[sk];
+    if (sd && sd[0] && !hit) th.title = sd[0]; // on a real holiday the holiday keeps its title and the school line becomes the subtitle
     var nb = nextBirthday(now, birthdays), nh = nextHoliday(now);
     if (hit && hit.sub) th.sub = hit.sub;
     else if (nb && nb.n <= 7 && (!nh || nb.n <= nh.n)) th.sub = inDays(possessive(nb.name) + ' birthday', nb.n);
