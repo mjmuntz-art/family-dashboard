@@ -174,6 +174,7 @@
     else th.sub = nh ? inDays(nh.name, nh.n) : '';
     if (sd) th.sub = sd[1]; // the school day's own line wins over the holiday countdown
     th.isHoliday = !!hit;
+    th.showDate = !!(hit || sd); // a title replaces the date, so the date moves next to the clock
     return th;
   };
 

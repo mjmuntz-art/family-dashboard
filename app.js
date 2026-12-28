@@ -207,7 +207,7 @@
     $('ampm').textContent = h < 12 ? 'AM' : 'PM';
     $('dow').textContent = DOWL[n.getDay()];
     $('date').textContent = MONL[n.getMonth()] + ' ' + n.getDate();
-    $('cdate').style.display = S.theme && S.theme.isHoliday ? 'flex' : 'none';
+    $('cdate').style.display = S.theme && (S.theme.isHoliday || S.theme.showDate) ? 'flex' : 'none';
     if (n.getSeconds() === 0 || !$('corner').innerHTML) corner();
     if (n.getSeconds() % 30 === 0) staleBadge();
     if (n.getSeconds() % 15 === 0 && !STATIC) {
