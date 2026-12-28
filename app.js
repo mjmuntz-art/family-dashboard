@@ -53,7 +53,7 @@
     });
   }
   // ------------------------------------------------------------ status page: what each data source last did (tap the top-left corner 5 times, or add ?status)
-  var BUILD = 'Dec 28, 2026 (3)';
+  var BUILD = 'Dec 28, 2026 (4)';
   S.health = {}; S.errs = []; S.bootAt = Date.now();
   function srcName(url) {
     var m = /site\.api\.espn\.com\/apis\/(?:site\/v2|v2)\/sports\/[^/]+\/([^/]+)\/(\w+)/.exec(url);
@@ -100,6 +100,19 @@
     document.addEventListener('pointerdown', function (e) { if (e.clientX > 220 || e.clientY > 160) return; var t = Date.now(); taps = taps.filter(function (x) { return t - x < 3000; }); taps.push(t); if (taps.length >= 5) { taps = []; openStatus(); } }, true);
     if (Q.get('status') != null) setTimeout(openStatus, 4000);
   })();
+  // Long names shrink to fit instead of being cut off with "…" (down to about two-thirds size; "…" only past that)
+  function fitAll(root) {
+    (root || document).querySelectorAll('.ellip').forEach(function (e) {
+      if (!e.clientWidth) return;
+      var base = +e.getAttribute('data-fs') || parseFloat(getComputedStyle(e).fontSize); if (!base || base < 15) return;
+      if (!e.getAttribute('data-fs')) e.setAttribute('data-fs', base); else e.style.fontSize = base + 'px';
+      var min = base * (base >= 40 ? 0.6 : 0.72), fs = base;
+      while (e.scrollWidth > e.clientWidth + 1 && fs > min) { fs = Math.max(min, fs - Math.max(1, base * 0.04)); e.style.fontSize = fs + 'px'; }
+    });
+  }
+  var renderBase = render;
+  render = function () { var r = renderBase.apply(this, arguments); try { fitAll(); clearTimeout(S.fitT); S.fitT = setTimeout(function () { fitAll(); }, 450); } catch (x) {} return r; };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitAll(); });
   function loadScript(src) {
     return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
   }
@@ -1885,7 +1898,7 @@
     var bar = function (t) {
       var lose = g.state === 'post' && !t.winner, col = teamBg(t);
       var right = g.state === 'pre' ? '<div style="font-size:16px;font-weight:800;letter-spacing:.12em;opacity:.7">RECORD</div><div style="font-size:' + recSize(t.rec) + 'px;font-weight:900;line-height:1;white-space:nowrap;letter-spacing:-.02em">' + esc(t.rec || '—') + '</div>'
-        : '<div style="font-size:138px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums">' + esc(t.score) + '</div>';
+        : '<div style="font-size:' + (String(t.score).length >= 3 ? 108 : 132) + 'px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em">' + esc(t.score) + '</div>';
       var nick = t.full && t.loc ? t.full.replace(t.loc, '').trim() : '', sub = [nick && nick !== t.name ? nick : '', g.state !== 'pre' ? t.rec : ''].filter(Boolean).join(' · ');
       return '<div style="display:flex;align-items:center;height:196px;border-radius:22px;overflow:hidden;background:linear-gradient(90deg,' + col + ',' + col + 'd9);box-shadow:0 12px 30px rgba(0,0,0,.4);' + (lose ? 'opacity:.7;' : '') + '">' +
         '<div style="width:16px;align-self:stretch;background:' + (t.c2 || '#fff') + '"></div><div style="margin:0 32px">' + logoDisc(t, 152) + '</div>' +
@@ -1954,7 +1967,7 @@
           '<div class="ellip" style="max-width:100%;font-size:' + (t.name.length > 11 ? 20 : 24) + 'px;font-weight:900;line-height:1.1;text-shadow:0 2px 8px rgba(0,0,0,.35)">' + rankTag(t, g.league) + esc(t.name) + '</div><div style="font-size:16px;font-weight:700;opacity:.85;line-height:1">' + esc(t.rec || '') + '</div></div>';
       };
       var mid = g.state === 'pre' ? '<div style="text-align:center"><div style="font-size:24px;font-weight:900;opacity:.9">VS</div>' + (g.tv1 ? '<div style="margin-top:6px;font-size:15px;font-weight:800;opacity:.85;white-space:nowrap">' + esc(g.tv1) + '</div>' : '') + '</div>'
-        : '<div style="font-size:66px;font-weight:900;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:0 2px 12px rgba(0,0,0,.45)"><span style="' + (g.state === 'post' && !a.winner ? 'opacity:.55' : '') + '">' + esc(a.score) + '</span><span style="opacity:.45;font-weight:300"> – </span><span style="' + (g.state === 'post' && !b.winner ? 'opacity:.55' : '') + '">' + esc(b.score) + '</span></div>';
+        : '<div style="font-size:' + (Math.max(String(a.score).length, String(b.score).length) >= 3 ? 50 : 66) + 'px;font-weight:900;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:0 2px 12px rgba(0,0,0,.45)"><span style="' + (g.state === 'post' && !a.winner ? 'opacity:.55' : '') + '">' + esc(a.score) + '</span><span style="opacity:.45;font-weight:300"> – </span><span style="' + (g.state === 'post' && !b.winner ? 'opacity:.55' : '') + '">' + esc(b.score) + '</span></div>';
       return '<button type="button" class="tap" data-open="game:' + (pgIdx * 6 + k) + '" style="position:relative;display:block;border-radius:20px;overflow:hidden;box-shadow:0 10px 24px rgba(0,0,0,.4);color:#fff">' +
         '<div style="position:absolute;inset:0;background:linear-gradient(112deg,' + ca + ' 0%,' + ca + ' 49.6%,' + cb + ' 50.4%,' + cb + ' 100%)"></div>' +
         '<div style="position:absolute;left:0;top:0;bottom:0;width:8px;background:' + (a.c2 || '#fff') + '"></div><div style="position:absolute;right:0;top:0;bottom:0;width:8px;background:' + (b.c2 || '#fff') + '"></div>' +
@@ -3004,8 +3017,8 @@
     if (lg === 'college-football') { // B: the top 12 as team-colored cards, 13–25 as a logo strip
       var big = function (x) {
         var me = rankMine(lg, x), col = rankCol(x);
-        return '<div style="position:relative;display:flex;align-items:center;gap:12px;padding:0 14px;border-radius:16px;overflow:hidden;min-width:0;background:linear-gradient(120deg,' + col + ',' + col + 'aa 60%,rgba(10,12,20,.9));' + (me ? 'outline:3px solid var(--accent);' : '') + '">' +
-          '<span style="font-size:40px;font-weight:900;width:52px;text-align:center;font-variant-numeric:tabular-nums;text-shadow:0 2px 8px rgba(0,0,0,.4)">' + x.rank + '</span>' + rankLogo(x, 60) +
+        return '<div style="position:relative;display:flex;align-items:center;gap:10px;padding:0 12px;border-radius:16px;overflow:hidden;min-width:0;background:linear-gradient(120deg,' + col + ',' + col + 'aa 60%,rgba(10,12,20,.9));' + (me ? 'outline:3px solid var(--accent);' : '') + '">' +
+          '<span style="font-size:36px;font-weight:900;width:' + (x.rank >= 10 ? 48 : 30) + 'px;flex-shrink:0;text-align:center;font-variant-numeric:tabular-nums;text-shadow:0 2px 8px rgba(0,0,0,.4)">' + x.rank + '</span>' + rankLogo(x, 52) +
           '<div style="min-width:0;flex:1"><div class="ellip" style="font-size:' + (x.name.length > 12 ? 20 : 24) + 'px;font-weight:900;line-height:1.1;text-shadow:0 2px 8px rgba(0,0,0,.4)">' + esc(x.name) + '</div>' +
           '<div style="display:flex;gap:10px;font-size:15px;font-weight:800;opacity:.92"><span>' + esc(x.rec) + '</span>' + rankArrow(x) + '</div></div></div>';
       };
