@@ -58,7 +58,7 @@
   function srcName(url) {
     var m = /site\.api\.espn\.com\/apis\/(?:site\/v2|v2)\/sports\/[^/]+\/([^/]+)\/(\w+)/.exec(url);
     if (m) { var lg = { 'college-football': 'College football', 'mens-college-basketball': 'College basketball', nfl: 'NFL', nba: 'NBA', mlb: 'MLB', nhl: 'NHL' }[m[1]] || m[1];
-      var kind = /seasontype=3|dates=\d{8}-\d{8}/.test(url) && /college-football/.test(url) && /dates=\d{4}1[12]1[5-9]|dates=\d{4}122|dates=\d{4}01/.test(url) ? 'playoff games' : m[2] === 'scoreboard' ? (/dates=\d{8}-/.test(url) ? 'scoreboard (date range)' : 'scoreboard') : m[2];
+      var kind = /seasontype=3/.test(url) && /college-football/.test(url) ? 'postseason (bowls + playoff)' : m[2] === 'scoreboard' ? (/dates=\d{8}-/.test(url) ? 'scoreboard (date range)' : 'scoreboard') : m[2];
       return 'ESPN · ' + lg + ' ' + kind; }
     if (/script\.google/.test(url)) return 'Your Google data (Apps Script)';
     if (/open-meteo/.test(url)) return 'Weather';
@@ -533,7 +533,11 @@
     // bowl season (Dec 13 through the title game): any college football game with a Top 25 team, or a playoff game
     var bowlOn = (function () { var d = new Date(n), m = d.getMonth(), day = d.getDate(); return (m === 11 && day >= 13) || (m === 0 && day <= 21); })();
     var ymd8 = function (d) { return d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2); };
-    var bowls = bowlOn ? getJSON(ESPN + 'football/college-football/scoreboard?groups=80&limit=100&dates=' + ymd8(new Date(n - 86400000)) + '-' + ymd8(new Date(n + 86400000))).then(function (j) {
+    var near = function (e) { var t = new Date(e.date).getTime(); return t > n - 36 * 3600000 && t < n + 36 * 3600000; };
+    var bowls = bowlOn ? cfbPost(new Date(n).getMonth() >= 7 ? new Date(n).getFullYear() : new Date(n).getFullYear() - 1).then(function (evs) {
+      if (evs && evs.length) return { events: evs.filter(near) };
+      return Promise.all([-1, 0, 1].map(function (k) { return cfbDay(ymd8(new Date(n + k * 86400000))); })).then(function (r) { return { events: [].concat.apply([], r.map(function (x) { return x || []; })) }; });
+    }).then(function (j) {
       return (j.events || []).filter(function (e) { var c = (e.competitions || [])[0] || {}, note = ((c.notes || [])[0] || {}).headline || '';
         return /bowl|playoff|cfp/i.test(note + ' ' + (e.name || '')) && (c.competitors || []).some(function (x) { return x.curatedRank && x.curatedRank.current >= 1 && x.curatedRank.current <= 25; }) || /college football playoff/i.test(note);
       }).map(function (e) { var g = parseEvent(e, 'football', 'college-football', 'CFB'), note = ((e.competitions[0].notes || [])[0] || {}).headline || ''; g.bowl = note.replace(/presented by.*$/i, '').trim(); g.lg = bowlLabel(g.bowl); return g; });
@@ -3194,17 +3198,31 @@
   }
   // ---- the official playoff (after selection day): ESPN's postseason games, with seeds, scores and winners moving on
   function cfpYear() { var d = new Date(now()); return d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1; } // the season the playoff belongs to
+  // ESPN's college football postseason (every bowl and playoff game), one request shared by the scoreboard and the bracket
+  var CFB_SB = ESPN + 'football/college-football/scoreboard?groups=80&limit=100';
+  function cfbPost(y) {
+    if (S.cfbPost && S.cfbPost.y === y && Date.now() - S.cfbPost.at < 55000) return S.cfbPost.p;
+    var p = Promise.all([1, 999].map(function (w) { return getJSON(CFB_SB + '&seasontype=3&week=' + w + '&dates=' + y, 15000, true).then(function (j) { return j.events || []; }).catch(function () { return null; }); }))
+      .then(function (r) { return r[0] === null && r[1] === null ? null : [].concat(r[0] || [], r[1] || []); });
+    S.cfbPost = { y: y, at: Date.now(), p: p }; return p;
+  }
+  function cfbDay(d8) { return getJSON(CFB_SB + '&dates=' + d8, 15000, true).then(function (j) { return j.events || []; }).catch(function () { return null; }); }
   function loadCfpGames() {
     if (window.__CFPGAMES) { S.cfpGames = window.__CFPGAMES.map(cfpGame); return; }
     var m = new Date(now()).getMonth(); if (m !== 11 && m !== 0) return; // December and January only
     var live = (S.cfpGames || []).some(function (g) { return g.state === 'in'; }), wait = live ? 60000 : 10 * 60000;
     if (S.cfpAt && Date.now() - S.cfpAt < wait) return; S.cfpAt = Date.now();
     var y = cfpYear(), d8 = function (m, d) { var yy = m === 12 ? y : y + 1; return '' + yy + (m < 10 ? '0' : '') + m + (d < 10 ? '0' : '') + d; };
-    // a few days at a time, the same kind of request the scoreboard's bowl games use: first round, quarterfinals, semifinals, title game
-    var spans = [[12, 15, 12, 22], [12, 26, 1, 3], [1, 6, 1, 13], [1, 17, 1, 28]];
-    Promise.all(spans.map(function (sp) {
-      return getJSON(ESPN + 'football/college-football/scoreboard?groups=80&limit=100&dates=' + d8(sp[0], sp[1]) + '-' + d8(sp[2], sp[3]), 15000, true).then(function (j) { return j.events || []; }).catch(function () { return null; });
-    })).then(function (r) {
+    // ESPN's whole postseason in one request (bowls and playoff are "week 1" of the postseason).
+    // If that comes back empty or refused, fall back to short 3-day windows inside one year, the kind the bowl scoreboard already uses.
+    var hasCfp = function (evs) { return (evs || []).some(function (e) { var t = (((((e.competitions || [])[0] || {}).notes || [])[0] || {}).headline || '') + ' ' + (e.name || ''); return /college football playoff|\bcfp\b|(rose|sugar|orange|cotton|fiesta|peach) bowl/i.test(t); }); };
+    // fallback: one day at a time (never a date range), just the days near today plus the days games already sit on
+    var days = function () { var t = now(), out = {}; for (var k = -3; k <= 3; k++) { var d = new Date(t + k * 86400000); out[d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2)] = 1; }
+      (S.cfpGames || []).forEach(function (g) { var d = new Date(g.date || g.start || 0); if (!isNaN(d)) out[d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2)] = 1; }); return Object.keys(out); };
+    cfbPost(y).then(function (wk) {
+      if (hasCfp(wk)) return [wk];
+      return Promise.all(days().map(cfbDay)).then(function (r) { return r.concat([wk]); });
+    }).then(function (r) {
       if (r.every(function (x) { return x === null; })) throw new Error('no answer');
       var seen = {}, evs = [].concat.apply([], r.map(function (x) { return x || []; })).filter(function (e) { if (seen[e.id]) return false; seen[e.id] = 1; return true; });
       // playoff games, plus the six playoff bowls however ESPN words them (they host every quarterfinal and semifinal now)
