@@ -53,7 +53,7 @@
     });
   }
   // ------------------------------------------------------------ status page: what each data source last did (tap the top-left corner 5 times, or add ?status)
-  var BUILD = 'Dec 28, 2026 (2)';
+  var BUILD = 'Dec 28, 2026 (3)';
   S.health = {}; S.errs = []; S.bootAt = Date.now();
   function srcName(url) {
     var m = /site\.api\.espn\.com\/apis\/(?:site\/v2|v2)\/sports\/[^/]+\/([^/]+)\/(\w+)/.exec(url);
@@ -94,7 +94,8 @@
     $('stclose').onclick = function (e) { e.stopPropagation(); el.style.display = 'none'; };
     return el;
   }
-  function openStatus() { var el = statusPage(); el.style.display = 'block'; clearTimeout(S.statusT); S.statusT = setTimeout(function () { el.style.display = 'none'; }, 5 * 60000); }
+  function openStatus() { var el = statusPage(); el.style.display = 'block'; if (!S.cfpGames || !S.cfpGames.length) S.cfpAt = 0; try { loadCfpGames(); } catch (x) {} // ask for the playoff games now instead of waiting for the bracket page
+    setTimeout(function () { if (el.style.display === 'block') { var e2 = statusPage(); e2.style.display = 'block'; } }, 8000); clearTimeout(S.statusT); S.statusT = setTimeout(function () { el.style.display = 'none'; }, 5 * 60000); }
   (function () { var taps = []; // five quick taps in the top-left corner open the status page
     document.addEventListener('pointerdown', function (e) { if (e.clientX > 220 || e.clientY > 160) return; var t = Date.now(); taps = taps.filter(function (x) { return t - x < 3000; }); taps.push(t); if (taps.length >= 5) { taps = []; openStatus(); } }, true);
     if (Q.get('status') != null) setTimeout(openStatus, 4000);
