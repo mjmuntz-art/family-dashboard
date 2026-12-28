@@ -53,7 +53,7 @@
     });
   }
   // ------------------------------------------------------------ status page: what each data source last did (tap the top-left corner 5 times, or add ?status)
-  var BUILD = 'Dec 28, 2026';
+  var BUILD = 'Dec 28, 2026 (2)';
   S.health = {}; S.errs = []; S.bootAt = Date.now();
   function srcName(url) {
     var m = /site\.api\.espn\.com\/apis\/(?:site\/v2|v2)\/sports\/[^/]+\/([^/]+)\/(\w+)/.exec(url);
