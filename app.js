@@ -49,9 +49,56 @@
       var tm = setTimeout(function () { if (ctl) ctl.abort(); reject(new Error('timed out')); }, ms || 15000);
       var opt = ctl ? { signal: ctl.signal } : {}; if (fresh) opt.cache = 'no-store';
       fetch(url, opt).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-        .then(function (j) { clearTimeout(tm); resolve(j); }, function (e) { clearTimeout(tm); reject(e); });
+        .then(function (j) { clearTimeout(tm); health(url, null, j); resolve(j); }, function (e) { clearTimeout(tm); health(url, e); reject(e); });
     });
   }
+  // ------------------------------------------------------------ status page: what each data source last did (tap the top-left corner 5 times, or add ?status)
+  var BUILD = 'Dec 28, 2026';
+  S.health = {}; S.errs = []; S.bootAt = Date.now();
+  function srcName(url) {
+    var m = /site\.api\.espn\.com\/apis\/(?:site\/v2|v2)\/sports\/[^/]+\/([^/]+)\/(\w+)/.exec(url);
+    if (m) { var lg = { 'college-football': 'College football', 'mens-college-basketball': 'College basketball', nfl: 'NFL', nba: 'NBA', mlb: 'MLB', nhl: 'NHL' }[m[1]] || m[1];
+      var kind = /seasontype=3|dates=\d{8}-\d{8}/.test(url) && /college-football/.test(url) && /dates=\d{4}1[12]1[5-9]|dates=\d{4}122|dates=\d{4}01/.test(url) ? 'playoff games' : m[2] === 'scoreboard' ? (/dates=\d{8}-/.test(url) ? 'scoreboard (date range)' : 'scoreboard') : m[2];
+      return 'ESPN · ' + lg + ' ' + kind; }
+    if (/script\.google/.test(url)) return 'Your Google data (Apps Script)';
+    if (/open-meteo/.test(url)) return 'Weather';
+    if (/nba\.com/.test(url)) return 'NBA live stats';
+    try { return new URL(url, location.href).host; } catch (e) { return 'other'; }
+  }
+  function health(url, err, j) {
+    var k = srcName(url), h = S.health[k] || (S.health[k] = { ok: 0, bad: 0 });
+    if (err) { h.bad++; h.errAt = Date.now(); h.err = String(err && err.message || err); h.url = url; S.errs.unshift([Date.now(), k, h.err, url]); S.errs.length = Math.min(S.errs.length, 25); }
+    else { h.ok++; h.okAt = Date.now(); h.n = j && j.events ? j.events.length : null; }
+    if ($('status') && $('status').style.display === 'block') statusPage();
+  }
+  function ago(t) { if (!t) return 'never'; var m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' hr ago' : Math.round(m / 1440) + ' days ago'; }
+  function statusPage() {
+    var el = $('status');
+    if (!el) { el = document.createElement('div'); el.id = 'status'; el.style.cssText = 'position:fixed;inset:0;z-index:200;background:#0d0f14;color:#eef;overflow:auto;padding:22px 28px;font:15px/1.45 system-ui,sans-serif;display:none'; document.body.appendChild(el); }
+    var b = S.back || {}, gl = b.gas && b.gas.local, v31 = gl && !gl.error ? ('skipped' in gl ? 'yes' : 'no — older version') : 'can\u2019t tell yet';
+    var sec = function (t, body) { return '<h3 style="margin:18px 0 8px;font-size:17px;color:#ffd34d">' + t + '</h3>' + body; };
+    var row = function (cells, head) { return '<tr>' + cells.map(function (c) { return '<' + (head ? 'th' : 'td') + ' style="text-align:left;padding:5px 10px;border-bottom:1px solid #2a2e38;vertical-align:top">' + c + '</' + (head ? 'th' : 'td') + '>'; }).join('') + '</tr>'; };
+    var back = Object.keys(b).filter(function (k) { return b[k] && b[k].error; }).map(function (k) { return esc(k) + ': ' + esc(b[k].error); });
+    var feeds = Object.keys(S.health).sort().map(function (k) { var h = S.health[k], bad = h.errAt && (!h.okAt || h.errAt > h.okAt);
+      return row(['<b style="color:' + (bad ? '#ff7b7b' : '#8be59b') + '">' + (bad ? '✗' : '✓') + '</b> ' + esc(k), esc(ago(h.okAt)) + (h.n != null ? ' · ' + h.n + ' games' : ''), h.err ? esc(ago(h.errAt) + ': ' + h.err) : '—', h.ok + ' / ' + h.bad]); }).join('');
+    var cg = S.cfpGames || [];
+    el.innerHTML = '<div style="display:flex;align-items:center;gap:16px"><h2 style="margin:0;font-size:24px">Dashboard status</h2><span style="opacity:.6">Version ' + esc(BUILD) + ' · running ' + esc(ago(S.bootAt).replace(' ago', '')) + '</span>' +
+      '<button id="stclose" style="margin-left:auto;font:700 18px system-ui;padding:12px 22px;border-radius:12px;border:0;background:#ffd34d;color:#222">Close</button></div>' +
+      sec('Your Google data (Apps Script)', '<div>Last good load: <b>' + esc(b.generated ? ago(new Date(b.generated).getTime()) : 'never') + '</b>' + (S.backErr ? ' · <span style="color:#ff7b7b">' + esc(S.backErr) + '</span>' : '') + '</div>' +
+        '<div>Newest script (v31) installed: <b>' + v31 + '</b>' + (gl && gl.source ? ' · gas prices from ' + esc(gl.source) : '') + '</div>' +
+        (back.length ? '<div style="color:#ff7b7b">Parts that failed: ' + back.join(' · ') + '</div>' : b.generated ? '<div>All parts loaded.</div>' : '')) +
+      sec('Data feeds', '<table style="border-collapse:collapse;width:100%">' + row(['Source', 'Last worked', 'Last error', 'OK / failed'], true) + (feeds || row(['Nothing loaded yet', '', '', ''])) + '</table>') +
+      sec('College Football Playoff', '<div>Playoff games found: <b>' + cg.length + '</b> (' + cg.filter(function (g) { return g.state === 'post'; }).length + ' final) · last checked ' + esc(ago(S.cfpAt)) + '</div>' +
+        (cg.length ? '<div style="opacity:.75">' + cg.slice(0, 8).map(function (g) { return esc(g.teams.map(function (t) { return (t.abbr || '?') + (t.score ? ' ' + t.score : ''); }).join(' – ')); }).join(' · ') + '</div>' : '')) +
+      sec('Recent errors', S.errs.length ? '<table style="border-collapse:collapse;width:100%">' + S.errs.slice(0, 12).map(function (x) { return row([esc(ago(x[0])), esc(x[1]), esc(x[2]), '<span style="opacity:.55;font-size:12px;word-break:break-all">' + esc(x[3].replace(/key=[^&]+/, 'key=…')) + '</span>']); }).join('') + '</table>' : '<div>None since the dashboard started.</div>');
+    $('stclose').onclick = function (e) { e.stopPropagation(); el.style.display = 'none'; };
+    return el;
+  }
+  function openStatus() { var el = statusPage(); el.style.display = 'block'; clearTimeout(S.statusT); S.statusT = setTimeout(function () { el.style.display = 'none'; }, 5 * 60000); }
+  (function () { var taps = []; // five quick taps in the top-left corner open the status page
+    document.addEventListener('pointerdown', function (e) { if (e.clientX > 220 || e.clientY > 160) return; var t = Date.now(); taps = taps.filter(function (x) { return t - x < 3000; }); taps.push(t); if (taps.length >= 5) { taps = []; openStatus(); } }, true);
+    if (Q.get('status') != null) setTimeout(openStatus, 4000);
+  })();
   function loadScript(src) {
     return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
   }

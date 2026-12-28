@@ -95,7 +95,8 @@
     '2027-01-05': ['Back to School', 'Teacher institute day'],
     '2027-01-06': ['Second Semester Starts', 'Welcome back']
   };
-  window.SCHOOL_COUNTDOWNS = [['2026-12-22', 'Last day of the semester', '❄️'], ['2027-01-05', 'Back to school', '🍎'], ['2027-01-06', 'Second semester starts', '🎒']];
+  // upcoming school days plus one-off family events (shown in the countdowns, no theme change)
+  window.SCHOOL_COUNTDOWNS = [['2027-01-16', 'Weston\u2019s birthday party', '🎈'], ['2026-12-22', 'Last day of the semester', '❄️'], ['2027-01-05', 'Back to school', '🍎'], ['2027-01-06', 'Second semester starts', '🎒']];
   var COUNTDOWN = ['newyear', 'valentines', 'stpatricks', 'easter', 'mothers', 'memorial', 'fathers', 'july4', 'labor', 'halloween', 'veterans', 'thanksgiving', 'christmas'];
 
   function d(y, m, day) { return new Date(y, m - 1, day); }
