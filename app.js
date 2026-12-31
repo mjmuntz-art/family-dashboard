@@ -53,7 +53,7 @@
     });
   }
   // ------------------------------------------------------------ status page: what each data source last did (tap the top-left corner 5 times, or add ?status)
-  var BUILD = 'Dec 28, 2026 (4)';
+  var BUILD = 'Dec 31, 2026';
   S.health = {}; S.errs = []; S.bootAt = Date.now();
   function srcName(url) {
     var m = /site\.api\.espn\.com\/apis\/(?:site\/v2|v2)\/sports\/[^/]+\/([^/]+)\/(\w+)/.exec(url);
@@ -108,6 +108,14 @@
       if (!e.getAttribute('data-fs')) e.setAttribute('data-fs', base); else e.style.fontSize = base + 'px';
       var min = base * (base >= 40 ? 0.6 : 0.72), fs = base;
       while (e.scrollWidth > e.clientWidth + 1 && fs > min) { fs = Math.max(min, fs - Math.max(1, base * 0.04)); e.style.fontSize = fs + 'px'; }
+    });
+    // Headlines and blurbs held to 2-3 lines: shrink until the whole thing fits (wide holiday fonts like New Year's Eve's need it)
+    (root || document).querySelectorAll('.clamp2, .clamp3, .clamp4').forEach(function (e) {
+      if (!e.clientHeight) return;
+      var base = +e.getAttribute('data-fs') || parseFloat(getComputedStyle(e).fontSize); if (!base || base < 15) return;
+      if (!e.getAttribute('data-fs')) e.setAttribute('data-fs', base); else e.style.fontSize = base + 'px';
+      var min = base * 0.6, fs = base;
+      while (e.scrollHeight > e.clientHeight + 2 && fs > min) { fs = Math.max(min, fs - Math.max(1, base * 0.05)); e.style.fontSize = fs + 'px'; }
     });
   }
   var renderBase = render;
