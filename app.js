@@ -53,7 +53,7 @@
     });
   }
   // ------------------------------------------------------------ status page: what each data source last did (tap the top-left corner 5 times, or add ?status)
-  var BUILD = 'Dec 31, 2026';
+  var BUILD = 'Jan 2, 2027';
   S.health = {}; S.errs = []; S.bootAt = Date.now();
   function srcName(url) {
     var m = /site\.api\.espn\.com\/apis\/(?:site\/v2|v2)\/sports\/[^/]+\/([^/]+)\/(\w+)/.exec(url);
@@ -114,7 +114,7 @@
       if (!e.clientHeight) return;
       var base = +e.getAttribute('data-fs') || parseFloat(getComputedStyle(e).fontSize); if (!base || base < 15) return;
       if (!e.getAttribute('data-fs')) e.setAttribute('data-fs', base); else e.style.fontSize = base + 'px';
-      var min = base * 0.6, fs = base;
+      var min = base * (+e.getAttribute('data-min') || 0.6), fs = base;
       while (e.scrollHeight > e.clientHeight + 2 && fs > min) { fs = Math.max(min, fs - Math.max(1, base * 0.05)); e.style.fontSize = fs + 'px'; }
     });
   }
@@ -1592,7 +1592,7 @@
       '<div style="position:absolute;left:16px;top:16px;padding:7px 14px;border-radius:999px;background:var(--accent);color:var(--ink);font-weight:800;font-size:15px;letter-spacing:.06em;text-transform:uppercase">' + esc(s.src) + '</div></div>' +
       '<div style="display:flex;flex-direction:column;gap:14px;min-height:0;overflow:hidden;padding:4px 0">' +
       '<div class="muted" style="font-size:17px;font-weight:600;flex-shrink:0">' + (s.date ? esc(whenLabel(new Date(s.date))) : '') + '</div>' +
-      '<div class="head clamp3" style="flex-shrink:0;font-size:' + (s.title.length > 95 ? 30 : s.title.length > 65 ? 34 : 40) + 'px;line-height:1.12">' + esc(s.title) + '</div>' +
+      '<div class="head clamp4" data-min=".82" style="flex-shrink:0;font-size:' + (s.title.length > 95 ? 34 : s.title.length > 65 ? 38 : 42) + 'px;line-height:1.12">' + esc(s.title) + '</div>' +
       '<div class="muted clamp3" style="flex-shrink:0;font-size:19px;line-height:1.45">' + esc(s.summary || '') + '</div>' +
       '<div style="display:flex;align-items:center;gap:16px;margin-top:auto;flex-shrink:0"><div id="qr" style="width:104px;height:104px;padding:6px;box-sizing:border-box;border-radius:10px;background:#fff;overflow:hidden;flex-shrink:0"></div><div class="muted" style="font-size:16px">Scan to read the whole story on your phone</div></div></div></div>';
   }
@@ -1846,14 +1846,14 @@
   function newsBleed(p, top) {
     var nw = newsStories(), s = nw && p && p.indexOf('s:') === 0 ? nw[+p.slice(2)] : null;
     if (!s) return '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">' + note(S.backErr === 'setup' ? SETUP : esc(S.backErr || 'Loading…')) + '</div>';
-    var len = s.title.length, fs = len > 110 ? 42 : len > 80 ? 48 : 56;
+    var len = s.title.length, fs = len > 110 ? 50 : len > 80 ? 54 : 60;
     return (s.image ? '<div style="position:absolute;inset:0;background:#111"></div>' : '<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(12,8,22,.25),rgba(12,8,22,.5))"></div>') + // no picture: the season background shows through
       (s.image ? '<img src="' + esc(s.image) + '" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" onerror="this.remove()">' : '') +
       '<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.4) 0%,rgba(0,0,0,0) 22%,rgba(0,0,0,.2) 42%,rgba(0,0,0,.9) 100%)"></div>' +
       '<div class="btag" style="background:var(--accent);color:var(--ink)">' + esc(s.src) + ' · Top news</div>' + top +
       '<div style="position:absolute;left:56px;right:290px;bottom:52px;display:flex;flex-direction:column;gap:14px">' +
       '<div style="font-size:18px;font-weight:700;color:rgba(255,255,255,.8)">' + (s.date ? esc(whenLabel(new Date(s.date))) : '') + '</div>' +
-      '<div class="head clamp3" style="font-size:' + fs + 'px;line-height:1.08;text-shadow:0 2px 12px rgba(0,0,0,.5)">' + esc(s.title) + '</div>' +
+      '<div class="head clamp4" data-min=".82" style="font-size:' + fs + 'px;line-height:1.08;text-shadow:0 2px 12px rgba(0,0,0,.5)">' + esc(s.title) + '</div>' +
       (s.summary ? '<div class="clamp2" style="font-size:21px;line-height:1.45;color:rgba(255,255,255,.82)">' + esc(s.summary) + '</div>' : '') + '</div>' +
       '<div style="position:absolute;right:56px;bottom:52px;display:flex;flex-direction:column;align-items:center;gap:10px"><div id="qr" style="width:150px;height:150px;padding:8px;box-sizing:border-box;border-radius:14px;background:#fff;overflow:hidden"></div><div style="font-size:14px;color:rgba(255,255,255,.75)">Scan to read</div></div>';
   }
